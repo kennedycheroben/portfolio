@@ -13,8 +13,8 @@ final class RegistryTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->testDbPath = self::$testRoot . '/registry.json';
-        $registryPath = dirname($this->testDbPath) . '/projects.json';
+        $this->testDbPath = self::$sharedTestRoot . '/registry-' . uniqid('', true) . '.json';
+        $registryPath = $this->testDbPath;
 
         $this->registry = new Registry($registryPath);
     }
@@ -24,7 +24,7 @@ final class RegistryTest extends TestCase
         $project = new Project(
             id: 0,
             name: 'Test Project',
-            path: self::$testRoot . '/test-project',
+            path: self::$sharedTestRoot . '/test-project',
             language: 'php',
             framework: 'laravel',
             database: 'mysql'
@@ -41,7 +41,7 @@ final class RegistryTest extends TestCase
         $project = new Project(
             id: 0,
             name: 'Get Test',
-            path: self::$testRoot . '/get-test-path'
+            path: self::$sharedTestRoot . '/get-test-path'
         );
 
         $id = $this->registry->add($project);
@@ -84,7 +84,7 @@ final class RegistryTest extends TestCase
         $project = new Project(
             id: 0,
             name: 'Update Test',
-            path: self::$testRoot . '/update-test',
+            path: self::$sharedTestRoot . '/update-test',
             language: 'php'
         );
 
@@ -104,7 +104,7 @@ final class RegistryTest extends TestCase
         $project = new Project(
             id: 0,
             name: 'Remove Test',
-            path: self::$testRoot . '/remove-test'
+            path: self::$sharedTestRoot . '/remove-test'
         );
 
         $id = $this->registry->add($project);
@@ -121,13 +121,13 @@ final class RegistryTest extends TestCase
         $project1 = new Project(
             id: 0,
             name: 'A-Zebra Project',
-            path: self::$testRoot . '/zebra'
+            path: self::$sharedTestRoot . '/zebra'
         );
 
         $project2 = new Project(
             id: 0,
             name: 'A-Apple Project',
-            path: self::$testRoot . '/apple'
+            path: self::$sharedTestRoot . '/apple'
         );
 
         $this->registry->add($project1);
@@ -144,8 +144,8 @@ final class RegistryTest extends TestCase
     {
         $initialCount = $this->registry->count();
 
-        $project1 = new Project(id: 0, name: 'Count Test 1', path: self::$testRoot . '/count1');
-        $project2 = new Project(id: 0, name: 'Count Test 2', path: self::$testRoot . '/count2');
+        $project1 = new Project(id: 0, name: 'Count Test 1', path: self::$sharedTestRoot . '/count1');
+        $project2 = new Project(id: 0, name: 'Count Test 2', path: self::$sharedTestRoot . '/count2');
 
         $this->registry->add($project1);
         $this->registry->add($project2);
@@ -158,7 +158,7 @@ final class RegistryTest extends TestCase
         $project = new Project(
             id: 0,
             name: 'Export Test',
-            path: self::$testRoot . '/export-test'
+            path: self::$sharedTestRoot . '/export-test'
         );
 
         $this->registry->add($project);
@@ -176,13 +176,13 @@ final class RegistryTest extends TestCase
         $project1 = new Project(
             id: 0,
             name: 'First',
-            path: self::$testRoot . '/duplicate'
+            path: self::$sharedTestRoot . '/duplicate'
         );
 
         $project2 = new Project(
             id: 0,
             name: 'Duplicate',
-            path: self::$testRoot . '/duplicate'
+            path: self::$sharedTestRoot . '/duplicate'
         );
 
         $id1 = $this->registry->add($project1);

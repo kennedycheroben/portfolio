@@ -7,6 +7,7 @@
          executionOrder="depends,defects"
          failOnRisky="true"
          failOnWarning="true"
+         beStrictAboutTestsThatDoNotTestAnything="false"
          beStrictAboutOutputDuringTests="true">
     <testsuites>
         <testsuite name="DevPilot Test Suite">

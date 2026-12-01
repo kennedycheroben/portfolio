@@ -6,7 +6,7 @@ namespace DevPilot\Tests;
 use DevPilot\Adapters\AdapterContract;
 use DevPilot\Adapters\Php\VanillaPhpAdapter;
 
-final class AdapterCompatibilityTest
+final class AdapterCompatibilityTest extends TestCase
 {
     private string $testPath;
 

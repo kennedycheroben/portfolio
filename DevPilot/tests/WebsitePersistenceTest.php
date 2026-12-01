@@ -11,7 +11,7 @@ use PDOException;
 use RuntimeException;
 
 /** Runs only when DEVPILOT_TEST_DSN targets an explicitly named local test database. */
-final class WebsitePersistenceTest
+final class WebsitePersistenceTest extends TestCase
 {
     public function testRegistrationOwnershipScopesReplacementRevocationAndAudit(): void
     {
@@ -141,7 +141,7 @@ final class WebsitePersistenceTest
     private function freshFixture(): array
     {
         if (getenv('DEVPILOT_TEST_MODE') !== '1') {
-            throw new RuntimeException('Set DEVPILOT_TEST_MODE=1 to run persistence tests.');
+                $this->markTestSkipped('Set DEVPILOT_TEST_MODE=1 to run persistence tests.');
         }
         $dsn = getenv('DEVPILOT_TEST_DSN');
         if (!is_string($dsn) || !preg_match('/(?:^|;)dbname=devpilot_test_[A-Za-z0-9_]+(?:;|$)/', $dsn)) {
