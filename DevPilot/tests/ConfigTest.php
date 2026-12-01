@@ -37,7 +37,7 @@ final class ConfigTest extends TestCase
 
     public function testValidatePathValidPath(): void
     {
-        $result = Config::validatePath('/opt/lampp/htdocs/portfolio');
+        $result = Config::validatePath(Config::getRoot());
 
         $this->assertTrue(is_dir($result));
     }

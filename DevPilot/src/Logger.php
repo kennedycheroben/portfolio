@@ -17,7 +17,7 @@ final class Logger
         'token',
         'apikey',
         'accesstoken',
-        'refresh_token',
+        'refreshtoken',
         'clientsecret',
         'databasepassword',
         'dbpass',
@@ -84,7 +84,7 @@ final class Logger
     private static function normalizeKey(string $key): string
     {
         // Convert to lowercase and remove common separators
-        return strtolower(preg_replace('/[^a-z0-9]+/i', '', $key));
+        return strtolower((string) preg_replace('/[^a-z0-9]+/i', '', $key));
     }
 
     private static function isSensitiveKey(string $key): bool
@@ -102,8 +102,8 @@ final class Logger
     {
         foreach (self::$canonicalSensitiveKeys as $key) {
             // Match key with various separators: key="value", key='value', key=value, key : value
-            $pattern = '/' . preg_quote($key, '/') . '[_-]?["\']?\s*[:=]\s*["\']?[^"\'\s,}]+/i';
-            $message = preg_replace($pattern, $key . '="***REDACTED***"', $message);
+            $pattern = '/(?<![a-z0-9])' . preg_quote($key, '/') . '[ _-]*["\']?\s*[:=]\s*["\']?[^"\'\s,}]+/i';
+            $message = (string) preg_replace($pattern, $key . '="***REDACTED***"', $message);
         }
 
         return $message;
@@ -179,12 +179,14 @@ final class Logger
         $logs = [];
         $lineCount = 0;
 
-        while (!feof($handle) && $lineCount < $lines) {
+        $lines = max(0, $lines);
+        $allLogs = [];
+        while (!feof($handle)) {
             $line = fgets($handle);
             if ($line !== false) {
                 $decoded = json_decode($line, true);
                 if (is_array($decoded)) {
-                    $logs[] = $decoded;
+                    $allLogs[] = $decoded;
                 }
             }
             $lineCount++;
@@ -193,6 +195,6 @@ final class Logger
         flock($handle, LOCK_UN);
         fclose($handle);
 
-        return array_reverse($logs);
+        return array_slice(array_reverse($allLogs), 0, $lines);
     }
 }

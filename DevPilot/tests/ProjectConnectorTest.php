@@ -9,7 +9,7 @@ use DevPilot\Connector\ProjectConnectorService;
 use DevPilot\Adapters\Php\ConnectorClient;
 use RuntimeException;
 
-final class ProjectConnectorTest
+final class ProjectConnectorTest extends TestCase
 {
     public function testOneTimePairingAuthorizationInspectionAndReplayProtection(): void
     {

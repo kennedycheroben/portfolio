@@ -3,26 +3,30 @@ declare(strict_types=1);
 
 namespace DevPilot\Tests;
 
+use PHPUnit\Framework\TestCase as PHPUnitTestCase;
+
 /**
  * Base test case class without PHPUnit dependency.
  */
-abstract class TestCase
+abstract class TestCase extends PHPUnitTestCase
 {
-    protected static string $testRoot;
+    protected static string $sharedTestRoot;
 
     public static function setUpBeforeClass(): void
     {
-        self::$testRoot = sys_get_temp_dir() . '/devpilot-test-' . uniqid();
-        if (!is_dir(self::$testRoot)) {
-            mkdir(self::$testRoot, 0755, true);
+        parent::setUpBeforeClass();
+        self::$sharedTestRoot = sys_get_temp_dir() . '/devpilot-test-' . uniqid();
+        if (!is_dir(self::$sharedTestRoot)) {
+            mkdir(self::$sharedTestRoot, 0755, true);
         }
     }
 
     public static function tearDownAfterClass(): void
     {
-        if (is_dir(self::$testRoot)) {
-            self::removeDirectory(self::$testRoot);
+        if (is_dir(self::$sharedTestRoot)) {
+            self::removeDirectory(self::$sharedTestRoot);
         }
+        parent::tearDownAfterClass();
     }
 
     private static function removeDirectory(string $dir): void
@@ -46,7 +50,7 @@ abstract class TestCase
 
     protected function createTestProject(string $name, array $files = []): string
     {
-        $path = self::$testRoot . '/' . $name;
+        $path = self::$sharedTestRoot . '/' . $name;
         mkdir($path, 0755, true);
 
         foreach ($files as $file => $content) {

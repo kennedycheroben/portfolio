@@ -11,7 +11,7 @@ use InvalidArgumentException;
 use PDO;
 use RuntimeException;
 
-final class WebsiteSecurityTest
+final class WebsiteSecurityTest extends TestCase
 {
     public function testWebsiteUrlPolicyIsSyntaxOnlyAndRejectsUnsafeTargets(): void
     {

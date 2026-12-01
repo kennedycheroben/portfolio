@@ -38,6 +38,12 @@ final class Registry
 
     private function migrateIfNecessary(): void
     {
+        // Custom registry paths are used by tests and isolated consumers; they
+        // must never inherit the application's live registry data.
+        if ($this->filePath !== Config::getRegistryPath()) {
+            return;
+        }
+
         $devPilotRegistry = Config::getRoot() . '/registry/projects.json';
         $rootRegistry = dirname(dirname(Config::getRoot())) . '/portfolio/registry/projects.json';
 

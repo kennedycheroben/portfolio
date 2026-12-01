@@ -5,7 +5,7 @@ namespace DevPilot\Tests;
 
 use DevPilot\Discovery;
 
-final class DiscoveryTest
+final class DiscoveryTest extends TestCase
 {
     private string $testRoot;
 
