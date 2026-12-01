@@ -1,9 +1,11 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/includes/devpilot-bootstrap.php';
+devpilot_diagnostic_start('devpilot.php');
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/auth.php';
 requireAdmin();
-require_once __DIR__ . '/includes/devpilot-bootstrap.php';
+devpilot_diagnostic_event('admin_authenticated');
 if (devpilot_initialize_runtime() !== null) {
     devpilot_unavailable();
 }

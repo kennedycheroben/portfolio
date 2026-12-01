@@ -1,11 +1,17 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/includes/devpilot-bootstrap.php';
+devpilot_diagnostic_start('devpilot-websites.php');
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/auth.php';
 requireAdmin();
+devpilot_diagnostic_event('admin_authenticated');
 header('Cache-Control: no-store, private');
 header('Pragma: no-cache');
+if (!defined('DB_OPTIONAL')) {
+    define('DB_OPTIONAL', true);
+}
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../DevPilot/autoload.php';
 
@@ -15,6 +21,7 @@ use DevPilot\Website\WebsiteServices;
 use DevPilot\Connector\ConnectorPolicy;
 
 if (!$pdo instanceof PDO) {
+    devpilot_diagnostic_event('db_unavailable');
     http_response_code(503);
     exit('Website management is temporarily unavailable.');
 }
@@ -25,7 +32,7 @@ $error = '';
 $created = false;
 $connectorProjectId = 'php-' . substr(hash('sha256', rtrim((string) (getenv('APP_URL') ?: ''), '/') . '|' . dirname(__DIR__), false), 0, 24);
 $connectorStatus = null;
-try { $connectorStatus = WebsiteServices::connector($pdo)->status($connectorProjectId, $adminId); } catch (Throwable) { $connectorStatus = null; }
+try { $connectorStatus = WebsiteServices::connector($pdo)->status($connectorProjectId, $adminId); } catch (Throwable $exception) { devpilot_diagnostic_log_exception('devpilot-websites.php', $GLOBALS['devpilot_diagnostic_context']['request_id'], 'connector_status_failed', $exception); $connectorStatus = null; }
 $appEnvironment = (string) getenv('APP_ENV');
 $connectorEnabled = in_array($appEnvironment, ['development','local','staging'], true)
     || ($appEnvironment === 'production' && getenv('DEVPILOT_CONNECTOR_SECURITY_VERIFIED') === '1');
@@ -77,6 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = $exception->getMessage();
     } catch (Throwable $exception) {
         error_log('DevPilot website registration failed: ' . get_class($exception));
+        devpilot_diagnostic_log_exception('devpilot-websites.php', $GLOBALS['devpilot_diagnostic_context']['request_id'], 'registration_failed', $exception);
         $error = 'The website could not be registered. Check the database and vault key configuration.';
     } finally {
         $wipePostedCredentials();
@@ -87,6 +95,7 @@ try {
     $websites = $service->list($adminId);
 } catch (Throwable $exception) {
     error_log('DevPilot website list failed: ' . get_class($exception));
+    devpilot_diagnostic_log_exception('devpilot-websites.php', $GLOBALS['devpilot_diagnostic_context']['request_id'], 'website_list_failed', $exception);
     http_response_code(503);
     exit('Website management is temporarily unavailable.');
 }
