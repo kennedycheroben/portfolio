@@ -1,0 +1,3 @@
+# These scripts are CLI-only. Deny any accidental HTTP access if the folder is
+# deployed inside the document root.
+Require all denied

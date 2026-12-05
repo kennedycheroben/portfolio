@@ -1,0 +1,5 @@
+# Tests are development-only. Deny direct HTTP access if this directory is
+# ever present inside a public document root. The root .htaccess also blocks
+# /tests/ as a second layer.
+Options -Indexes
+Require all denied

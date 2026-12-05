@@ -91,12 +91,18 @@ function csrf_field(): string
 
 function verify_csrf(?string $token = null): void
 {
-    $submitted = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
-    $token ??= is_string($submitted) ? $submitted : '';
-    if ($token === '' || !hash_equals(csrf_token(), $token)) {
+    if (!csrf_valid($token)) {
         http_response_code(419);
         exit('Your session expired. Refresh the page and try again.');
     }
+}
+
+function csrf_valid(?string $token = null): bool
+{
+    $submitted = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    $token ??= is_string($submitted) ? $submitted : '';
+
+    return $token !== '' && hash_equals(csrf_token(), $token);
 }
 
 function client_ip(): string

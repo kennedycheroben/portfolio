@@ -1,0 +1,4 @@
+# Local mail synchronization logs and locks. Never commit them.
+*
+!.gitignore
+!.htaccess

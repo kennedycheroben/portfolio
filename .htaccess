@@ -38,6 +38,9 @@ DirectoryIndex index.php
 
   # PHP templates and helpers are included by the application, never requested directly.
   RewriteRule ^(?:includes|admin/includes)(?:/|$) - [F,L,NC]
+  # Runtime tools, mail state, migrations, and test harnesses are not public routes.
+  RewriteRule ^(?:bin|storage|tests|DevPilot|deployment)(?:/|$) - [F,L,NC]
+  RewriteRule ^phpunit\.xml(?:\.dist)?$ - [F,L,NC]
   # Keep repository metadata and local tooling configuration out of the document root.
   RewriteRule ^(?:\.git|\.sofa|\.aws|\.codex|\.claude|\.github)(?:/|$) - [F,L,NC]
 

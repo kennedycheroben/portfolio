@@ -1,7 +1,7 @@
 # Database initialization
 
 For a new local or staging database, apply `000_core_schema.sql` once, then
-apply numbered migrations `001` through `006` once, in ascending order. Use a
+apply numbered migrations `001` through `007` once, in ascending order. Use a
 MySQL or MariaDB client connected only to the intended non-production
 database. Review each migration before execution. The repository does not yet
 include a migration ledger, so keep an external record of which migrations
