@@ -1,0 +1,2 @@
+# Mail synchronization logs and lock files must never be served over HTTP.
+Require all denied

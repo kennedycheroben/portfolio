@@ -1,7 +1,17 @@
 <?php
 declare(strict_types=1);
 $adminActiveNav ??= '';
-$unreadCount = $unreadCount ?? ($pdo instanceof PDO ? (int) $pdo->query('SELECT COUNT(*) FROM contacts WHERE is_read = 0')->fetchColumn() : 0);
+if (!isset($unreadCount)) {
+    $unreadCount = 0;
+    if (isset($pdo) && $pdo instanceof PDO) {
+        $unreadCount = (int) $pdo->query('SELECT COUNT(*) FROM contacts WHERE is_read = 0')->fetchColumn();
+        try {
+            $unreadCount += (int) $pdo->query("SELECT COUNT(*) FROM contact_messages WHERE direction = 'in' AND is_read = 0")->fetchColumn();
+        } catch (Throwable) {
+            // Migration not applied yet; fall back to enquiry unread count.
+        }
+    }
+}
 ?>
 <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation" type="button">
   <i class="bi bi-list"></i>

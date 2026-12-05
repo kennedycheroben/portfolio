@@ -1,10 +1,16 @@
 ---
 deployment:
   tasks:
+    # DEPLOYPATH is the repository/deployment directory. It is not necessarily
+    # the public document root; confirm the served directory in cPanel Domains.
+    # The email cron command must use this path (see deployment/EMAIL-INTEGRATION.md).
     - export DEPLOYPATH=/home/xqtrqexj/portfolio
-    - /bin/mkdir -p ${DEPLOYPATH}
+    - /bin/mkdir -p "${DEPLOYPATH}"
     - /bin/cp -rf * "${DEPLOYPATH}/"
     - /bin/cp -f .htaccess "${DEPLOYPATH}/" 2>/dev/null || true
+    # Remove development-only artifacts from the served copy. `DevPilot/` is
+    # kept because the admin connectors require it at runtime, but its own
+    # .htaccess denies all direct HTTP access.
+    - /bin/rm -rf "${DEPLOYPATH}/tests" "${DEPLOYPATH}/phpunit.xml" "${DEPLOYPATH}/AGENTS.md" "${DEPLOYPATH}/deployment" "${DEPLOYPATH}/portfolio-deploy.zip" "${DEPLOYPATH}/.phpunit.cache"
     - /bin/chmod 755 "${DEPLOYPATH}" 2>/dev/null || true
     - /bin/chmod 644 "${DEPLOYPATH}/.htaccess" 2>/dev/null || true
-
