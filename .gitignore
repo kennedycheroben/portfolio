@@ -16,3 +16,9 @@ Thumbs.db
 .vscode/
 .idea/
 portfolio-deploy.zip
+
+# PHPUnit cache and local mail synchronization state
+.phpunit.cache/
+.phpunit.result.cache
+storage/mail-sync.log
+storage/mail-sync.lock
