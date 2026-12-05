@@ -14,6 +14,11 @@ $projectCount = (int) $pdo->query('SELECT COUNT(*) FROM projects')->fetchColumn(
 $publishedCount = (int) $pdo->query("SELECT COUNT(*) FROM projects WHERE status = 'published'")->fetchColumn();
 $featuredCount = (int) $pdo->query('SELECT COUNT(*) FROM projects WHERE featured = 1')->fetchColumn();
 $unreadCount = (int) $pdo->query('SELECT COUNT(*) FROM contacts WHERE is_read = 0')->fetchColumn();
+try {
+    $unreadCount += (int) $pdo->query("SELECT COUNT(*) FROM contact_messages WHERE direction = 'in' AND is_read = 0")->fetchColumn();
+} catch (Throwable) {
+    // Conversation tables not migrated yet; show enquiry unread count only.
+}
 $recentProjects = $pdo->query('SELECT * FROM projects ORDER BY created_at DESC LIMIT 5')->fetchAll();
 
 $adminPageTitle = 'Dashboard';

@@ -1,7 +1,7 @@
 Options -Indexes
 DirectoryIndex index.php
 
-<FilesMatch "(^\.|\.env|\.log$|\.sql$|\.bak$|\.backup$|composer\.(json|lock)$|package(-lock)?\.json$)">
+<FilesMatch "(^\.|\.env|\.log$|\.sql$|\.bak$|\.backup$|composer\.(json|lock)$|package(-lock)?\.json$|^phpunit\.xml(?:\.dist)?$|^AGENTS\.md$|^CLAUDE\.md$)">
   Require all denied
 </FilesMatch>
 
@@ -35,6 +35,12 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+
+  # Development-only paths are never served, even if a deployment or a manual
+  # upload puts them inside the document root. DevPilot has a second deny rule
+  # in its own .htaccess because the admin connectors require its files on disk.
+  RewriteRule ^(?:tests|DevPilot|deployment)/ - [F,L,NC]
+  RewriteRule ^phpunit\.xml(?:\.dist)?$ - [F,L,NC]
 
   # Route sitemap.xml to dynamic generator with XML output
   RewriteRule ^sitemap\.xml$ sitemap.php [L]

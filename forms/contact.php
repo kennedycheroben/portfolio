@@ -36,31 +36,37 @@ if ($name === '' || text_length($name) > 80
 try {
     define('DB_OPTIONAL', true);
     require __DIR__ . '/../includes/db.php';
+    require_once __DIR__ . '/../includes/mail.php';
+
     $stored = false;
     $notified = false;
+    $contactId = 0;
+    $store = null;
+
     if ($pdo instanceof PDO) {
         $statement = $pdo->prepare('INSERT INTO contacts (name, email, subject, message) VALUES (?, ?, ?, ?)');
         $statement->execute([$name, $email, $subject, $message]);
         $stored = true;
+        $contactId = (int) $pdo->lastInsertId();
+        $store = new MailStore($pdo);
+        try {
+            $store->ensureThreadToken(['id' => $contactId, 'thread_token' => null]);
+        } catch (Throwable $tokenFailure) {
+            error_log('Portfolio conversation token failed: ' . $tokenFailure->getMessage());
+        }
     }
 
-    $smtpPassword = (string) (getenv('SMTP_PASS') ?: getenv('SMTP_PASSWORD') ?: '');
-    $emailFormScript = __DIR__ . '/../assets/vendor/php-email-form/php-email-form.php';
-    if (getenv('SMTP_HOST') && getenv('SMTP_USER') && $smtpPassword !== '' && getenv('CONTACT_TO') && file_exists($emailFormScript)) {
-        require_once $emailFormScript;
-        $form = new PHP_Email_Form();
-        $form->to = (string) getenv('CONTACT_TO');
-        $form->from_name = 'Kennedy Cheroben Portfolio';
-        $form->from_email = (string) getenv('SMTP_USER');
-        $form->subject = 'Portfolio enquiry: ' . $subject;
-        $form->smtp = ['host' => getenv('SMTP_HOST'), 'port' => (int) (getenv('SMTP_PORT') ?: 587), 'username' => getenv('SMTP_USER'), 'password' => $smtpPassword];
-        $form->add_message($name, 'Name');
-        $form->add_message($email, 'Reply email');
-        $form->add_message($message, 'Message');
-        if ($form->send() === 'OK') {
-            $notified = true;
-        } else {
-            error_log('Portfolio SMTP notification failed. The contact was stored.');
+    $mailConfig = MailConfig::fromEnvironment();
+    if ($mailConfig->smtpReady()) {
+        try {
+            $notifier = new EnquiryNotifier($mailConfig, $store);
+            $outcome = $notifier->notify($contactId, $name, $email, $subject, $message);
+            $notified = $outcome['sent'];
+            if (!$notified) {
+                error_log('Portfolio SMTP notification failed for enquiry ' . $contactId . ' (stored=' . ($stored ? 'yes' : 'no') . '): ' . $outcome['result']->error);
+            }
+        } catch (Throwable $mailFailure) {
+            error_log('Portfolio notification error: ' . $mailFailure->getMessage());
         }
     }
 
