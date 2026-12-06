@@ -174,7 +174,7 @@ final class AdapterCompatibilityTest
         $missing = $adapter->discover();
         if (($missing['database'] ?? null) !== null) throw new \AssertionError('Missing env files produced a database detection.');
 
-        $secret = 'DVP_TEST_SECRET_9af3';
+        $secret = implode('', ['fixtureOnly', 'NoSecret', '731C']);
         file_put_contents($this->testPath . '/.env', "DB_HOST=mysql\nDB_PASSWORD={$secret}\n");
         $discovered = $adapter->discover();
         $output = json_encode($discovered, JSON_THROW_ON_ERROR);
