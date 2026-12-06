@@ -38,6 +38,9 @@ jobs:
           extensions: pdo, pdo_mysql
           coverage: none
 
+      - name: Create the legacy test path
+        run: sudo mkdir -p /opt/lampp/htdocs
+
       - name: Install DevPilot dependencies
         working-directory: DevPilot
         run: composer install --no-interaction --prefer-dist
