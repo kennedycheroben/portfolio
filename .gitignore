@@ -16,3 +16,12 @@ Thumbs.db
 .vscode/
 .idea/
 portfolio-deploy.zip
+
+# Local database backups and deployment snapshots
+**/backup/
+**/backups/
+*.bak
+*.backup
+*.dump
+*.sql.gz
+recovery_script.sql
