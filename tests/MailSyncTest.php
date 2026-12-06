@@ -69,6 +69,68 @@ final class MailSyncTest extends TestCase
         $this->assertSame(0, (int) $messages[0]['is_read']);
     }
 
+    public function testReplyToStoredAdminMessageImportsFromMultipartMime(): void
+    {
+        $contactId = \portfolio_test_contact($this->pdo);
+        $rootMessageId = '<root@kennedycheroben.co.ke>';
+        $this->store->setRootMessageId($contactId, $rootMessageId);
+
+        $adminReply = new \MailMessage(
+            'contact@kennedycheroben.co.ke',
+            'Kennedy Cheroben Portfolio',
+            'client@example.com',
+            'Re: Portfolio enquiry: Responsive website',
+            'Thanks for getting back to me.',
+            null,
+            null,
+            $rootMessageId,
+            [$rootMessageId],
+        );
+        $this->store->insertMessage([
+            'contact_id' => $contactId,
+            'direction' => 'out',
+            'status' => 'sent',
+            'from_email' => $adminReply->fromEmail,
+            'to_emails' => $adminReply->toEmail,
+            'subject' => $adminReply->subject,
+            'body_text' => $adminReply->bodyText,
+            'message_id' => $adminReply->messageId,
+            'in_reply_to' => $adminReply->inReplyTo,
+            'references_header' => implode(' ', $adminReply->references),
+            'is_read' => 1,
+        ]);
+
+        $boundary = 'reply-alternative-boundary';
+        $this->mailbox->messages['INBOX'][16] = \portfolio_test_message([
+            'headers' => [
+                'Message-ID' => '<client-reply-16@example.com>',
+                'In-Reply-To' => $adminReply->messageId,
+                'References' => $rootMessageId . ' ' . $adminReply->messageId,
+                'Content-Type' => 'multipart/alternative; boundary="' . $boundary . '"',
+            ],
+            'body' => "--{$boundary}\r\n"
+                . "Content-Type: text/plain; charset=UTF-8\r\n"
+                . "Content-Transfer-Encoding: quoted-printable\r\n\r\n"
+                . "That works for me: =E2=9C=93\r\n"
+                . "--{$boundary}\r\n"
+                . "Content-Type: text/html; charset=UTF-8\r\n\r\n"
+                . "<p>HTML fallback</p>\r\n"
+                . "--{$boundary}--\r\n",
+        ]);
+
+        $summary = $this->sync();
+
+        $this->assertTrue($summary['ok']);
+        $this->assertSame(1, $summary['folders']['INBOX']['imported']);
+        $messages = $this->store->messages($contactId);
+        $this->assertCount(2, $messages);
+        $inbound = array_values(array_filter($messages, static fn (array $message): bool => $message['direction'] === 'in'))[0];
+        $this->assertSame('<client-reply-16@example.com>', $inbound['message_id']);
+        $this->assertSame($adminReply->messageId, $inbound['in_reply_to']);
+        $this->assertStringContainsString('That works for me: ✓', $inbound['body_text']);
+        $this->assertStringNotContainsString('HTML fallback', $inbound['body_text']);
+    }
+
     public function testSecondRunIsIncrementalAndDoesNotDuplicate(): void
     {
         $contactId = \portfolio_test_contact($this->pdo);
@@ -226,6 +288,8 @@ final class MailSyncTest extends TestCase
         $this->assertFalse($summary['folders']['INBOX']['ok']);
         $this->assertSame(0, $this->store->syncState('INBOX')['last_uid']);
         $this->assertSame(0, $this->store->unmatchedCount() + (int) $this->pdo->query('SELECT COUNT(*) FROM contact_messages')->fetchColumn());
+        $this->assertStringContainsString('INBOX uid=8 fetching', implode("\n", $this->log));
+        $this->assertStringContainsString('INBOX: fetch failed at uid=8', implode("\n", $this->log));
     }
 
     public function testSyncLogsNeverContainMessageBodiesOrSecrets(): void
@@ -247,6 +311,9 @@ final class MailSyncTest extends TestCase
         $this->assertStringNotContainsString('test-only-password', $log);
         $this->assertStringContainsString('contact=' . $contactId, $log);
         $this->assertStringContainsString('match=in-reply-to', $log);
+        $this->assertStringContainsString('INBOX: detected 1 new UID(s)', $log);
+        $this->assertStringContainsString('INBOX uid=11 fetched', $log);
+        $this->assertStringContainsString('INBOX uid=11 parsed', $log);
     }
 
     public function testConnectionFailureIsReportedWithoutThrowing(): void

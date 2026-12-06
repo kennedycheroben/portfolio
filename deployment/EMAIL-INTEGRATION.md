@@ -141,8 +141,10 @@ where cPanel serves the domain. Behaviour:
   `mail_sync_failures` before the cursor moves past it, so one bad message
   cannot block the rest of the folder. Retry it with
   `bin/sync-mail.php --retry-failures` after fixing the cause.
-- Logs contain folder names, UIDs and error summaries only — never passwords or
-  full message bodies. Remove `--quiet` while diagnosing.
+- Logs include per-folder detected UID counts and per-UID fetch, parse, import,
+  duplicate, quarantine or failure-stage results. They contain folder names,
+  UIDs and error summaries only — never passwords or full message bodies.
+  Remove `--quiet` while diagnosing.
 
 Verify manually before enabling cron (using the confirmed deployment path):
 

@@ -15,7 +15,15 @@ final class MailView
     /** Escaped, newline-preserving body for the admin dashboard. */
     public static function body(string $body): string
     {
-        return nl2br(self::escape(self::normalize($body)), false);
+        return self::fullBody(self::normalize($body));
+    }
+
+    /** Escaped, newline-preserving original enquiry without the preview safety cap. */
+    public static function fullBody(string $body): string
+    {
+        $body = str_replace(["\r\n", "\r"], "\n", $body);
+
+        return nl2br(self::escape($body), false);
     }
 
     /** Short single-line preview, escaped and length limited. */
