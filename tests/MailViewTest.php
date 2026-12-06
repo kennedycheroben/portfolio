@@ -36,4 +36,14 @@ final class MailViewTest extends TestCase
         $this->assertLessThanOrEqual(20, mb_strlen($preview, 'UTF-8'));
         $this->assertStringEndsWith('…', $preview);
     }
+
+    public function testOriginalEnquiryBodyIsNotTruncatedAtThePreviewSafetyLimit(): void
+    {
+        $body = str_repeat('a', 40001) . '<script>tail marker</script>';
+        $rendered = MailView::fullBody($body);
+
+        $this->assertStringContainsString('tail marker', $rendered);
+        $this->assertStringNotContainsString('<script>', $rendered);
+        $this->assertStringContainsString('&lt;script&gt;', $rendered);
+    }
 }
