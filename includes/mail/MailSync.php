@@ -78,6 +78,8 @@ final class MailSync
         $state = $this->store->syncState($folder);
         $persistedUid = $state['last_uid'];
         $persistedUidvalidity = $state['uidvalidity'];
+        $stage = 'select';
+        $activeUid = null;
 
         try {
             $selected = $this->mailbox->selectFolder($folder);
@@ -93,7 +95,10 @@ final class MailSync
             $imported = 0;
             $skipped = 0;
             $processed = 0;
-            foreach ($this->mailbox->searchUidsSince($lastUid) as $uid) {
+            $stage = 'search';
+            $uids = $this->mailbox->searchUidsSince($lastUid);
+            $this->log(sprintf('%s: detected %d new UID(s) after %d', $folder, count($uids), $lastUid));
+            foreach ($uids as $uid) {
                 if ($uid <= $lastUid) {
                     continue;
                 }
@@ -101,63 +106,88 @@ final class MailSync
                     $this->log($folder . ': batch limit reached, continuing next run');
                     break;
                 }
+                $activeUid = $uid;
+                $stage = 'deduplicate';
                 if ($this->store->hasMailboxUid($folder, $uidvalidity, $uid)) {
+                    $this->log(sprintf('%s uid=%d skipped=already-imported', $folder, $uid));
                     $lastUid = $uid;
                     $skipped++;
+                    $activeUid = null;
                     continue;
                 }
                 if ($this->store->syncFailure($folder, $uidvalidity, $uid) !== null) {
+                    $this->log(sprintf('%s uid=%d skipped=quarantined', $folder, $uid));
                     $lastUid = $uid;
                     $skipped++;
+                    $stage = 'cursor';
                     $this->store->saveSyncState($folder, $uidvalidity, $lastUid, null, true);
                     $persistedUid = $lastUid;
                     $persistedUidvalidity = $uidvalidity;
+                    $activeUid = null;
                     continue;
                 }
 
                 // Fetch/network failures are transient: rethrow so the folder
                 // cursor stays at the last safely persisted UID.
+                $activeUid = $uid;
+                $stage = 'fetch';
+                $this->log(sprintf('%s uid=%d fetching', $folder, $uid));
                 $fetched = $this->mailbox->fetchMessage($uid);
+                $this->log(sprintf('%s uid=%d fetched', $folder, $uid));
 
+                $stage = 'parse';
                 try {
                     $parsed = $this->parser->parse($fetched['raw']);
+                    $this->log(sprintf('%s uid=%d parsed', $folder, $uid));
                 } catch (Throwable $exception) {
                     $this->quarantine($folder, $direction, $uidvalidity, $uid, $exception);
 
                     $lastUid = $uid;
                     $skipped++;
                     $processed++;
+                    $stage = 'cursor';
                     $this->store->saveSyncState($folder, $uidvalidity, $lastUid, null, true);
                     $persistedUid = $lastUid;
                     $persistedUidvalidity = $uidvalidity;
+                    $activeUid = null;
                     continue;
                 }
 
+                $stage = 'import';
                 try {
                     $outcome = $this->importParsed($folder, $direction, $uidvalidity, $uid, $parsed, $fetched['flags'] ?? []);
                 } catch (PDOException $exception) {
                     if (!$this->isDeterministicDatabaseFailure($exception)) {
                         throw $exception;
                     }
+                    $this->log(sprintf('%s uid=%d import failed: %s', $folder, $uid, $this->shorten($exception->getMessage())));
                     $this->quarantine($folder, $direction, $uidvalidity, $uid, $exception);
 
                     $lastUid = $uid;
                     $skipped++;
                     $processed++;
+                    $stage = 'cursor';
                     $this->store->saveSyncState($folder, $uidvalidity, $lastUid, null, true);
                     $persistedUid = $lastUid;
                     $persistedUidvalidity = $uidvalidity;
+                    $activeUid = null;
                     continue;
                 }
 
                 $outcome === 'imported' ? $imported++ : $skipped++;
+                if ($outcome === 'duplicate') {
+                    $this->log(sprintf('%s uid=%d skipped=duplicate', $folder, $uid));
+                }
                 $lastUid = $uid;
                 $processed++;
+                $stage = 'cursor';
                 $this->store->saveSyncState($folder, $uidvalidity, $lastUid, null, true);
                 $persistedUid = $lastUid;
                 $persistedUidvalidity = $uidvalidity;
+                $activeUid = null;
             }
 
+            $stage = 'cursor';
             $this->store->saveSyncState($folder, $uidvalidity, $lastUid, null, true);
             $persistedUid = $lastUid;
             $persistedUidvalidity = $uidvalidity;
@@ -172,6 +202,12 @@ final class MailSync
             ];
         } catch (Throwable $exception) {
             $message = $this->shorten($exception->getMessage());
+            $this->log(sprintf(
+                '%s: %s failed%s',
+                $folder,
+                $stage,
+                $activeUid === null ? '' : ' at uid=' . $activeUid
+            ));
             $this->store->saveSyncState($folder, $persistedUidvalidity, $persistedUid, $message, false);
             $this->log($folder . ': synchronization failed: ' . $message);
 
@@ -214,6 +250,8 @@ final class MailSync
                 $bodyText,
             ]));
             if ($this->store->messageByContentHash($contentHash) !== null) {
+                $this->log(sprintf('%s uid=%d skipped=duplicate-content', $folder, $uid));
+
                 return 'duplicate';
             }
         }
@@ -225,16 +263,22 @@ final class MailSync
                     $this->store->linkMailbox((int) $existing['id'], $folder, $uidvalidity, $uid, $date);
                 }
 
+                $this->log(sprintf('%s uid=%d skipped=duplicate-message-id', $folder, $uid));
+
                 return 'duplicate';
             }
             if ($this->store->contactForMessageId($messageId) !== null) {
                 // Mailbox copy of the enquiry notification; the conversation already
                 // references this Message-ID through contacts.root_message_id.
+                $this->log(sprintf('%s uid=%d skipped=known-root-message', $folder, $uid));
+
                 return 'duplicate';
             }
         }
 
         if ($direction === 'in' && $messageId !== '' && $this->store->isKnownMessageId($messageId)) {
+            $this->log(sprintf('%s uid=%d skipped=duplicate-message-id', $folder, $uid));
+
             return 'duplicate';
         }
 
