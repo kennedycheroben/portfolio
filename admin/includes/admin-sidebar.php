@@ -39,9 +39,13 @@ $unreadCount = $unreadCount ?? ($pdo instanceof PDO ? (int) $pdo->query('SELECT 
       <i class="bi bi-gear"></i>
       <span>DevPilot</span>
     </a>
+    <a href="devpilot-connected-projects.php" class="nav-link <?= $adminActiveNav === 'devpilot-connected-projects' ? 'active' : '' ?>">
+      <i class="bi bi-diagram-3"></i>
+      <span>Connected Projects</span>
+    </a>
     <a href="devpilot-websites.php" class="nav-link <?= $adminActiveNav === 'devpilot-websites' ? 'active' : '' ?>">
       <i class="bi bi-globe2"></i>
-      <span>Registered Websites</span>
+      <span>Website Access</span>
     </a>
 
     <div class="admin-sidebar-tools">

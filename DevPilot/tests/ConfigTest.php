@@ -37,7 +37,7 @@ final class ConfigTest extends TestCase
 
     public function testValidatePathValidPath(): void
     {
-        $result = Config::validatePath('/opt/lampp/htdocs/portfolio');
+        $result = Config::validatePath(dirname(__DIR__, 2));
 
         $this->assertTrue(is_dir($result));
     }
@@ -60,7 +60,7 @@ final class ConfigTest extends TestCase
     {
         $this->expectException(\OutOfBoundsException::class);
 
-        Config::validatePath('/opt/lampp/htdocs/portfolio/../../../etc/passwd');
+        Config::validatePath(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..');
     }
 
     public function testSetGet(): void

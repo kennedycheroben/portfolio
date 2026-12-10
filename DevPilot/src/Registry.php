@@ -25,7 +25,12 @@ final class Registry
             $this->lockFilePath = dirname($filePath) . '/.projects.lock';
         }
         $this->migrateIfNecessary();
-        $this->load();
+        $handle = $this->acquireLock();
+        try {
+            $this->load();
+        } finally {
+            $this->releaseLock($handle);
+        }
     }
 
     public static function getInstance(): self
@@ -57,6 +62,7 @@ final class Registry
 
     private function load(): void
     {
+        $this->recoverInterruptedWindowsReplace();
         if (!is_readable($this->filePath)) {
             return;
         }
@@ -187,9 +193,51 @@ final class Registry
 
         chmod($tempFile, 0600);
 
-        if (!rename($tempFile, $this->filePath)) {
+        if (PHP_OS_FAMILY === 'Windows' && is_file($this->filePath)) {
+            $backupFile = $this->filePath . '.replace-' . bin2hex(random_bytes(8));
+            if (!rename($this->filePath, $backupFile)) {
+                @unlink($tempFile);
+                throw new RuntimeException('Failed to preserve previous registry file');
+            }
+            if (!rename($tempFile, $this->filePath)) {
+                @rename($backupFile, $this->filePath);
+                @unlink($tempFile);
+                throw new RuntimeException('Failed to replace registry file');
+            }
+            if (!@unlink($backupFile)) {
+                Logger::warning('Previous project registry file could not be removed');
+            }
+        } elseif (!rename($tempFile, $this->filePath)) {
             unlink($tempFile);
             throw new RuntimeException('Failed to atomically replace registry file');
+        }
+    }
+
+    /**
+     * Windows cannot rename a file over an existing destination. Writers move
+     * the old registry aside while holding the registry lock, then install the
+     * new file. Restore the prior registry if a process stopped between renames.
+     */
+    private function recoverInterruptedWindowsReplace(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            return;
+        }
+
+        $backups = glob($this->filePath . '.replace-*') ?: [];
+        if (!is_file($this->filePath) && $backups !== []) {
+            rsort($backups, SORT_STRING);
+            if (!@rename($backups[0], $this->filePath)) {
+                throw new RuntimeException('Project registry recovery failed');
+            }
+        }
+
+        if (is_file($this->filePath)) {
+            foreach ($backups as $backup) {
+                if (is_file($backup)) {
+                    @unlink($backup);
+                }
+            }
         }
     }
 
