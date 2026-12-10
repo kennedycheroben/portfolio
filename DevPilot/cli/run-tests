@@ -154,6 +154,17 @@ function runTestClass(string $className, array &$results): void
         if (str_starts_with($method->getName(), 'test')) {
             $testName = "{$className}::{$method->getName()}";
             $results['executed']++;
+            if ($className === \DevPilot\Tests\WebsiteSecurityTest::class
+                && in_array($method->getName(), [
+                    'testCredentialEncryptionAndEnvelopeDecryption',
+                    'testCredentialTamperingWrongContextAndRevocationFailClosed',
+                    'testMasterKeyVersionRewrapAndInvalidKeyHandling',
+                ], true)
+                && !extension_loaded('sodium')) {
+                $results['skipped']++;
+                echo "  - {$testName} (Sodium extension unavailable)\n";
+                continue;
+            }
             try {
                 $instance = new $className();
                 // Call setUp if exists
@@ -186,7 +197,7 @@ function runTestClass(string $className, array &$results): void
 
 echo "\n=== DevPilot Test Suite ===\n\n";
 
-$testResults = ['passed' => 0, 'failed' => 0, 'errors' => [], 'executed' => 0];
+$testResults = ['passed' => 0, 'failed' => 0, 'skipped' => 0, 'errors' => [], 'executed' => 0];
 
 $tempDir = sys_get_temp_dir() . '/devpilot-test-' . uniqid();
 @mkdir($tempDir, 0755, true);
@@ -205,7 +216,7 @@ $results = test('ensureDirectories creates required dirs', function() {
 
 echo "\n2. Path Validation Tests\n";
 $results = test('validates existing directory', function() {
-    assertTrue('validates existing directory', is_dir(Config::validatePath('/opt/lampp/htdocs')));
+    assertTrue('validates existing directory', is_dir(Config::validatePath(dirname(__DIR__, 2))));
 }, $testResults);
 
 $results = test('rejects empty path', function() {
@@ -336,6 +347,25 @@ $results = test('operation queue rejects invalid documents without changing sour
     }
 }, $testResults);
 
+$results = test('read-only operation lifecycle claims and persists success or failure', function() use (&$tempDir) {
+    $queuePath = $tempDir . '/operation-lifecycle.json';
+    $queue = new \DevPilot\Api\OperationQueue($queuePath);
+
+    $successId = $queue->queue(12, 'run_discovery', [], 1);
+    assertEquals('new operation begins pending', 'pending', $queue->get($successId)['status']);
+    assertTrue('read-only operation is claimed once', $queue->assignToDevice('portfolio-server-readonly', $successId));
+    assertTrue('second claim is rejected', !$queue->assignToDevice('another-worker', $successId));
+    assertTrue('successful result is persisted', $queue->complete($successId, ['success' => true, 'technologies' => ['php']]));
+    assertEquals('completed state is persisted', 'completed', $queue->get($successId)['status']);
+    assertEquals('result is available for display', ['success' => true, 'technologies' => ['php']], $queue->get($successId)['result']);
+
+    $failedId = $queue->queue(12, 'check_health', [], 1);
+    assertTrue('failed operation is claimed', $queue->assignToDevice('portfolio-server-readonly', $failedId));
+    assertTrue('failure state is persisted', $queue->fail($failedId, 'READ_ONLY_CHECK_FAILED'));
+    assertEquals('failed state is visible', 'failed', $queue->get($failedId)['status']);
+    assertEquals('failure reason is persisted', 'READ_ONLY_CHECK_FAILED', $queue->get($failedId)['error']);
+}, $testResults);
+
 $results = test('operation queue assigns unique ids under concurrent workers', function() use (&$tempDir) {
     $queueDir = $tempDir . '/operation-queue-concurrent';
     $logsDir = $tempDir . '/operation-queue-worker-logs';
@@ -357,8 +387,8 @@ $results = test('operation queue assigns unique ids under concurrent workers', f
         $stdoutPath = $queueDir . '/worker-' . $workerIndex . '.out';
         $stderrPath = $queueDir . '/worker-' . $workerIndex . '.err';
         $process = proc_open(
-            escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script),
-            [0 => ['file', '/dev/null', 'r'], 1 => ['file', $stdoutPath, 'a'], 2 => ['file', $stderrPath, 'a']],
+            [PHP_BINARY, '-r', $script],
+            [0 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'], 1 => ['file', $stdoutPath, 'a'], 2 => ['file', $stderrPath, 'a']],
             $pipes
         );
         assertTrue('worker process started', is_resource($process));
@@ -815,38 +845,34 @@ $results = test('concurrent registry access does not lose updates', function() {
     // Use the shipped, dependency-free runtime autoloader.
     $autoloadPath = realpath(__DIR__ . '/../autoload.php');
 
-    $script = '
-        require "' . $autoloadPath . '";
-        $registry = new DevPilot\Registry("' . $registryPath . '");
-        $project = new DevPilot\Project(
-            id: 0,
-            name: "Concurrent Test " . getmypid(),
-            path: "/tmp/concurrent-" . getmypid()
-        );
-        $id = $registry->add($project);
-        echo "PID: " . getmypid() . " ID: " . $id . "\n";
-    ';
+    $script = 'require ' . var_export($autoloadPath, true) . ';'
+        . '$registry = new \\DevPilot\\Registry(' . var_export($registryPath, true) . ');'
+        . '$project = new \\DevPilot\\Project(id: 0, name: "Concurrent Test " . getmypid(), path: sys_get_temp_dir() . "/concurrent-" . getmypid());'
+        . '$registry->add($project);';
 
     $processes = 5;
     $pids = [];
     $exitCodes = [];
     for ($i = 0; $i < 5; $i++) {
+        $stdoutPath = $testDir . '/registry-worker-' . $i . '.out';
+        $stderrPath = $testDir . '/registry-worker-' . $i . '.err';
         $descriptors = [
-            1 => ['pipe', 'w'],
-            2 => ['pipe', 'w'],
+            0 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'],
+            1 => ['file', $stdoutPath, 'a'],
+            2 => ['file', $stderrPath, 'a'],
         ];
-        $proc = proc_open("php -r " . escapeshellarg($script), $descriptors, $pipes);
+        $proc = proc_open([PHP_BINARY, '-r', $script], $descriptors, $pipes);
         if (is_resource($proc)) {
-            $pids[] = $proc;
-            fclose($pipes[1]);
-            fclose($pipes[2]);
+            $pids[] = ['process' => $proc, 'stderr' => $stderrPath];
         }
     }
 
     $exitCodes = [];
-    foreach ($pids as $proc) {
-        $exitCode = proc_close($proc);
+    foreach ($pids as $worker) {
+        $exitCode = proc_close($worker['process']);
         $exitCodes[] = $exitCode;
+        assertEquals('registry worker exit status: ' . trim((string) file_get_contents($worker['stderr'])), 0, $exitCode);
+        assertEquals('registry worker stderr', '', trim((string) file_get_contents($worker['stderr'])));
     }
 
     // Verify all processes succeeded (exit code 0 = success, 255 = failed in our test runner)
@@ -893,6 +919,7 @@ removeDir($tempDir);
 echo "\n=== Test Results ===\n";
 echo "Executed: {$testResults['executed']}\n";
 echo "Passed: {$testResults['passed']}\n";
+echo "Skipped: {$testResults['skipped']}\n";
 echo "Failed: {$testResults['failed']}\n";
 
 if ($testResults['failed'] > 0) {

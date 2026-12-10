@@ -17,7 +17,14 @@ require __DIR__ . '/includes/admin-sidebar.php';
 <main class="admin-main" id="main-content">
   <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
     <h1 class="mb-0">DevPilot Dashboard</h1>
-    <a href="devpilot-projects.php" class="btn-accent"><i class="bi bi-plus-lg" aria-hidden="true"></i> Register Project</a>
+    <a href="devpilot-projects.php" class="btn-accent"><i class="bi bi-link-45deg" aria-hidden="true"></i> Connect a project</a>
+  </div>
+
+  <div class="alert alert-info mb-4" role="note">
+    <strong>Choose the connection that matches the project.</strong>
+    Use <a href="devpilot-projects.php">Connect a project</a> to pair a remote application through the DevPilot connector.
+    The server project registry below can inspect only directories already readable by this portfolio server; it cannot reach folders on your Windows computer.
+    <a href="devpilot-connected-projects.php">Review connected customer projects</a>.
   </div>
 
   <?php
@@ -47,36 +54,28 @@ require __DIR__ . '/includes/admin-sidebar.php';
     }
 
     $projects = $registry->list();
-    $healthChecks = [];
-    foreach ($projects as $project) {
-        $discovery = \DevPilot\Discovery::detect($project->path);
-        $healthChecks[$project->id] = $discovery;
-    }
+    $pendingOps = array_values(array_filter($ops, static fn(array $op): bool => ($op['status'] ?? '') === 'pending'));
+    $failedOps = array_values(array_filter($ops, static fn(array $op): bool => ($op['status'] ?? '') === 'failed'));
+    $activeOps = array_values(array_filter($ops, static fn(array $op): bool => in_array(($op['status'] ?? ''), ['pending', 'processing'], true)));
   ?>
 
   <div class="row g-4 mb-4">
-    <div class="col-sm-6 col-xl-3">
+    <div class="col-sm-6 col-xl-4">
       <div class="stat-card">
         <div class="number"><?= count($projects) ?></div>
-        <div class="label">Registered Projects</div>
+        <div class="label">Projects registered on this server</div>
       </div>
     </div>
-    <div class="col-sm-6 col-xl-3">
+    <div class="col-sm-6 col-xl-4">
       <div class="stat-card">
-        <div class="number"><?= count(array_filter($deviceStatus, fn($d) => !$d['revoked'] && $d['online'])) ?></div>
-        <div class="label">Online Devices</div>
+        <div class="number"><?= count($activeOps) ?></div>
+        <div class="label">Open operations</div>
       </div>
     </div>
-    <div class="col-sm-6 col-xl-3">
+    <div class="col-sm-6 col-xl-4">
       <div class="stat-card">
-        <div class="number"><?= count($ops) ?></div>
-        <div class="label">Pending Operations</div>
-      </div>
-    </div>
-    <div class="col-sm-6 col-xl-3">
-      <div class="stat-card">
-        <div class="number"><?= count(\DevPilot\Api\DeviceAuth::listRegisteredDevices()) ?></div>
-        <div class="label">Registered Devices</div>
+        <div class="number"><?= count($failedOps) ?></div>
+        <div class="label">Failed operations needing review</div>
       </div>
     </div>
   </div>
@@ -85,13 +84,13 @@ require __DIR__ . '/includes/admin-sidebar.php';
     <div class="col-lg-6">
       <div class="card">
         <div class="card-header">
-          <strong>Registered Projects</strong>
+          <strong>Projects available on this server</strong>
         </div>
         <div class="card-body p-0">
           <?php if (empty($projects)): ?>
             <div class="p-4 text-center">
-              <p class="mb-3" style="color: var(--admin-text-muted);">No projects registered yet.</p>
-              <a href="devpilot-projects.php" class="btn-accent"><i class="bi bi-plus-lg"></i> Register first project</a>
+              <p class="mb-3" style="color: var(--admin-text-muted);">No server-side projects are registered. This flow is for directories readable by the portfolio server.</p>
+              <a href="devpilot-projects.php" class="btn-accent"><i class="bi bi-link-45deg"></i> Connect a project</a>
             </div>
           <?php else: ?>
             <table class="table mb-0">
@@ -132,11 +131,11 @@ require __DIR__ . '/includes/admin-sidebar.php';
     <div class="col-lg-6">
       <div class="card">
         <div class="card-header">
-          <strong>Connected Devices</strong>
+          <strong>Agent devices</strong>
         </div>
         <div class="card-body">
           <?php if (empty($deviceStatus)): ?>
-            <p class="text-muted">No devices registered.</p>
+            <p class="text-muted">No agent devices are registered. A queued operation stays waiting until a compatible worker claims and completes it.</p>
           <?php else: ?>
             <?php foreach ($deviceStatus as $device): ?>
               <div class="d-flex justify-content-between align-items-center mb-3" style="padding: 0.75rem; border: 1px solid var(--admin-border); border-radius: 0.5rem;">
@@ -171,16 +170,15 @@ require __DIR__ . '/includes/admin-sidebar.php';
     <div class="col-lg-6">
       <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <strong>Pending Operations</strong>
+          <strong>Operations awaiting a worker</strong>
           <a href="devpilot-operations.php" class="text-decoration-none" style="color: var(--admin-accent); font-weight: 500; font-size: 0.875rem;">View all <i class="bi bi-arrow-right"></i></a>
         </div>
         <div class="card-body p-0">
           <?php
-          $pendingOps = array_filter($ops, fn($o) => $o['status'] === 'pending');
           ?>
           <?php if (empty($pendingOps)): ?>
             <div class="p-4 text-center">
-              <p class="mb-3" style="color: var(--admin-text-muted);">No pending operations.</p>
+              <p class="mb-3" style="color: var(--admin-text-muted);">No operations are waiting for a worker.</p>
             </div>
           <?php else: ?>
             <div class="table-responsive">
@@ -199,11 +197,11 @@ require __DIR__ . '/includes/admin-sidebar.php';
                       <?php
                       $proj = $registry->get($op['projectId']);
                       ?>
-                      <td><strong><?= $proj ? e($proj->name) : e(\DevPilot\Api\OperationQueue::class) ?></strong></td>
+                      <td><strong><?= $proj ? e($proj->name) : 'Unknown project' ?></strong></td>
                       <td><?= e($op['operation']) ?></td>
                       <td><?= e(date('M j, H:i', strtotime($op['approvedAt']))) ?></td>
                       <td style="text-align: right;">
-                        <span class="badge-status badge-status-draft">Pending</span>
+                        <span class="badge-status badge-status-draft">Waiting for worker</span>
                       </td>
                     </tr>
                   <?php endforeach; ?>
