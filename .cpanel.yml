@@ -3,7 +3,8 @@ deployment:
   tasks:
     - export DEPLOYPATH=/home/xqtrqexj/portfolio
     - /bin/mkdir -p ${DEPLOYPATH}
-    - /bin/cp -rf * "${DEPLOYPATH}/"
+    # Preserve production uploads and existing target state; exclude dev-only paths.
+    - for item in *; do [ -e "$item" ] || continue; case "$item" in uploads|deployment|tests|phpunit.xml|AGENTS.md|portfolio-deploy.zip|.phpunit.cache) continue ;; esac; /bin/cp -rf "$item" "${DEPLOYPATH}/"; done
     - /bin/cp -f .htaccess "${DEPLOYPATH}/" 2>/dev/null || true
     - /bin/chmod 755 "${DEPLOYPATH}" 2>/dev/null || true
     - /bin/chmod 644 "${DEPLOYPATH}/.htaccess" 2>/dev/null || true
