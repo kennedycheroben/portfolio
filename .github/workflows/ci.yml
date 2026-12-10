@@ -1,0 +1,173 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege: every job only needs to read the checked-out repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHP 8.3 - syntax, Composer, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP 8.3
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, openssl, curl, intl, pdo, pdo_sqlite, sqlite3, pdo_mysql, sodium
+          coverage: none
+          tools: composer:v2
+
+      - name: Check Composer lock is tracked
+        run: |
+          if [ ! -f DevPilot/composer.lock ]; then
+            echo "::warning::DevPilot/composer.lock is missing; dependencies will be resolved dynamically."
+          elif ! git ls-files --error-unmatch DevPilot/composer.lock >/dev/null 2>&1; then
+            echo "::warning::DevPilot/composer.lock exists but is not tracked; commit it for reproducible installs."
+          fi
+
+      - name: Validate Composer manifest and lock
+        working-directory: DevPilot
+        run: composer validate --strict --no-check-publish
+
+      - name: Install Composer dependencies
+        working-directory: DevPilot
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Audit Composer dependencies
+        working-directory: DevPilot
+        run: composer audit --no-interaction
+
+      - name: PHP syntax check
+        run: |
+          set -euo pipefail
+          find . -type f -name '*.php' \
+            -not -path './.git/*' \
+            -not -path './DevPilot/vendor/*' \
+            -not -path './vendor/*' \
+            -print0 | xargs -0 -n1 php -l >/dev/null
+
+      - name: Run portfolio mail suite
+        run: php DevPilot/vendor/bin/phpunit -c phpunit.xml --no-coverage
+
+      - name: Run DevPilot suite
+        run: php DevPilot/vendor/bin/phpunit -c DevPilot/phpunit.xml --no-coverage
+
+  database:
+    name: MySQL 8.0.41 - migration 007
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.0.41
+        env:
+          # Ephemeral CI-only credentials. Never use production secrets here.
+          MYSQL_ROOT_PASSWORD: ci-root-password
+          MYSQL_DATABASE: portfolio_ci
+          MYSQL_USER: portfolio_ci
+          MYSQL_PASSWORD: ci-user-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-root-password"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP 8.3
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, pdo_mysql
+          coverage: none
+
+      - name: Validate migration 007 on disposable MySQL 8
+        env:
+          CI: "true"
+          DB_HOST: 127.0.0.1
+          DB_PORT: "3306"
+          DB_NAME: portfolio_ci
+          DB_USER: portfolio_ci
+          DB_PASS: ci-user-password
+        run: php tests/integration/migration-007.php
+
+  security:
+    name: Repository security guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Reject tracked secrets, dumps and key material
+        run: |
+          set -euo pipefail
+          failed=0
+
+          tracked_backups=$(git ls-files -- deployment/backups || true)
+          if [ -n "$tracked_backups" ]; then
+            echo "::error::Tracked production backup artifacts under deployment/backups/."
+            echo "Remove them from the branch, purge them from Git history, and rotate every credential they contain."
+            echo "$tracked_backups"
+            failed=1
+          fi
+
+          unexpected_sql=$(git ls-files -- '*.sql' | grep -vE '^(migrations/|tests/fixtures/)' || true)
+          if [ -n "$unexpected_sql" ]; then
+            echo "::error::Tracked SQL files outside migrations/ and tests/fixtures/:"
+            echo "$unexpected_sql"
+            failed=1
+          fi
+
+          tracked_env=$(git ls-files -- '.env' '.env.*' | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$tracked_env" ]; then
+            echo "::error::Tracked environment files:"
+            echo "$tracked_env"
+            failed=1
+          fi
+
+          key_material=$(git ls-files -- '*.pem' '*.key' '*.p12' '*.pfx' '*.jks' 'id_rsa' 'id_ed25519' || true)
+          if [ -n "$key_material" ]; then
+            echo "::error::Tracked private key material:"
+            echo "$key_material"
+            failed=1
+          fi
+
+          # The bracket forms avoid matching this workflow file's own pattern text.
+          patterns='-----BEGIN[ ]([A-Z ]+[ ])?PRIVATE[ ]KEY-----|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|sk_live_[A-Za-z0-9]{16,}'
+          secret_files=$(git grep -lI -E -e "$patterns" -- . ':!DevPilot/vendor' || true)
+          if [ -n "$secret_files" ]; then
+            echo "::error::Potential high-signal secret patterns detected in:"
+            echo "$secret_files"
+            failed=1
+          fi
+
+          if [ "$failed" -ne 0 ]; then
+            echo "Security guard failed. Do not print matching values; rotate exposed credentials."
+            exit 1
+          fi
+          echo "Security guard passed."

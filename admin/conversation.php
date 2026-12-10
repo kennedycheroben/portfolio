@@ -204,7 +204,7 @@ require __DIR__ . '/includes/admin-sidebar.php';
         </div>
       </div>
     </div>
-    <div class="msg-body"><?= MailView::body((string) $contact['message']) ?></div>
+    <div class="msg-body"><?= MailView::fullBody((string) $contact['message']) ?></div>
   </article>
 
   <?php if ($messages === []): ?>
