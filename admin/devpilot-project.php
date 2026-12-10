@@ -121,7 +121,8 @@ require __DIR__ . '/includes/admin-sidebar.php';
           <strong>Actions</strong>
         </div>
         <div class="card-body">
-          <p class="text-muted">These read-only checks run now on the portfolio server. They inspect the registered directory; they do not run project code, test the live website, or change project data.</p>
+          <p class="text-muted">Available now: read-only discovery, project status, and directory access checks. These run on the portfolio server; they do not run project code, test the live website, or change project data.</p>
+          <p class="text-muted mb-3">Tests, linting, builds, demo accounts, and demo data are not supported for this project yet.</p>
           <form action="devpilot-operations.php" method="post" style="display: none;" id="actionForm">
             <input type="hidden" name="projectId" value="<?= $project->id ?>">
             <input type="hidden" name="operation" id="operationInput">

@@ -364,6 +364,17 @@ $results = test('read-only operation lifecycle claims and persists success or fa
     assertTrue('failure state is persisted', $queue->fail($failedId, 'READ_ONLY_CHECK_FAILED'));
     assertEquals('failed state is visible', 'failed', $queue->get($failedId)['status']);
     assertEquals('failure reason is persisted', 'READ_ONLY_CHECK_FAILED', $queue->get($failedId)['error']);
+
+    if (PHP_OS_FAMILY === 'Windows') {
+        $recoveryPath = $tempDir . '/operation-recovery.json';
+        $recoveryQueue = new \DevPilot\Api\OperationQueue($recoveryPath);
+        $recoveryId = $recoveryQueue->queue(13, 'get_status', [], 1);
+        $backupPath = $recoveryPath . '.replace-simulated';
+        assertTrue('simulated interrupted queue replacement is prepared', rename($recoveryPath, $backupPath));
+        $recoveredQueue = new \DevPilot\Api\OperationQueue($recoveryPath);
+        assertEquals('interrupted queue replacement restores the previous record', $recoveryId, $recoveredQueue->get($recoveryId)['id']);
+        assertTrue('recovery backup is removed after restore', !file_exists($backupPath));
+    }
 }, $testResults);
 
 $results = test('operation queue assigns unique ids under concurrent workers', function() use (&$tempDir) {
@@ -430,7 +441,7 @@ $results = test('operation queue assigns unique ids under concurrent workers', f
     } while ($running > 0);
 
     foreach ($workers as $worker) {
-        assertEquals('concurrent worker exit status: ' . basename($worker['stderr']), 0, $worker['exitCode']);
+        assertEquals('concurrent worker exit status: ' . basename($worker['stderr']) . ' ' . trim((string) file_get_contents($worker['stderr'])), 0, $worker['exitCode']);
         assertEquals('worker stderr is empty', '', trim((string) file_get_contents($worker['stderr'])));
     }
 

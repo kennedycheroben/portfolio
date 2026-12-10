@@ -17,7 +17,7 @@ final class OperationQueue
     public function __construct(?string $filePath = null)
     {
         $this->filePath = $filePath ?? Config::getRoot() . '/registry/' . self::OPERATIONS_FILE;
-        $this->load();
+        $this->withLock(static fn(): null => null);
     }
 
     public function queue(int $projectId, string $operation, array $parameters = [], int $adminId = 0): int
@@ -50,42 +50,43 @@ final class OperationQueue
 
     public function get(int $id): ?array
     {
-        foreach ($this->operations as $op) {
-            if ($op['id'] === $id) {
-                return $op;
+        return $this->withLock(function () use ($id): ?array {
+            foreach ($this->operations as $op) {
+                if ($op['id'] === $id) {
+                    return $op;
+                }
             }
-        }
-        return null;
+            return null;
+        });
     }
 
     public function getForDevice(string $deviceId, int $id): ?array
     {
-        foreach ($this->operations as $op) {
-            if ($op['id'] === $id && $op['deviceId'] === $deviceId) {
-                return $op;
+        return $this->withLock(function () use ($deviceId, $id): ?array {
+            foreach ($this->operations as $op) {
+                if ($op['id'] === $id && $op['deviceId'] === $deviceId) {
+                    return $op;
+                }
             }
-        }
-        return null;
+            return null;
+        });
     }
 
     public function list(?string $status = null, ?string $deviceId = null, ?int $projectId = null): array
     {
-        $this->load();
-        $result = $this->operations;
-
-        if ($status !== null) {
-            $result = array_filter($result, fn($op) => $op['status'] === $status);
-        }
-
-        if ($deviceId !== null) {
-            $result = array_filter($result, fn($op) => $op['deviceId'] === $deviceId);
-        }
-
-        if ($projectId !== null) {
-            $result = array_filter($result, fn($op) => $op['projectId'] === $projectId);
-        }
-
-        return array_values($result);
+        return $this->withLock(function () use ($status, $deviceId, $projectId): array {
+            $result = $this->operations;
+            if ($status !== null) {
+                $result = array_filter($result, fn($op) => $op['status'] === $status);
+            }
+            if ($deviceId !== null) {
+                $result = array_filter($result, fn($op) => $op['deviceId'] === $deviceId);
+            }
+            if ($projectId !== null) {
+                $result = array_filter($result, fn($op) => $op['projectId'] === $projectId);
+            }
+            return array_values($result);
+        });
     }
 
     public function assignToDevice(string $deviceId, int $operationId): bool
@@ -194,6 +195,7 @@ final class OperationQueue
 
     private function load(): void
     {
+        $this->recoverInterruptedWindowsReplace();
         clearstatcache(true, $this->filePath);
         if (!file_exists($this->filePath)) {
             $this->operations = [];
@@ -326,13 +328,56 @@ final class OperationQueue
             }
 
             chmod($tempFile, 0600);
-            if (!rename($tempFile, $this->filePath)) {
+            if (PHP_OS_FAMILY === 'Windows' && is_file($this->filePath)) {
+                $backupFile = $this->filePath . '.replace-' . bin2hex(random_bytes(8));
+                if (!rename($this->filePath, $backupFile)) {
+                    throw new \RuntimeException('Failed to preserve the previous operations file');
+                }
+                if (!rename($tempFile, $this->filePath)) {
+                    @rename($backupFile, $this->filePath);
+                    throw new \RuntimeException('Failed to replace the operations file');
+                }
+                $tempFile = null;
+                if (!@unlink($backupFile)) {
+                    Logger::warning('Previous operation queue file could not be removed');
+                }
+            } elseif (!rename($tempFile, $this->filePath)) {
                 throw new \RuntimeException('Failed to atomically replace operations file');
+            } else {
+                $tempFile = null;
             }
-            $tempFile = null;
         } finally {
             if ($tempFile !== null && is_file($tempFile)) {
                 @unlink($tempFile);
+            }
+        }
+    }
+
+    /**
+     * Windows cannot rename a file over an existing destination. Writers move
+     * the old queue aside while holding the queue lock, then install the new
+     * file. Recover that previous queue if a process stopped between the two
+     * renames.
+     */
+    private function recoverInterruptedWindowsReplace(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            return;
+        }
+
+        $backups = glob($this->filePath . '.replace-*') ?: [];
+        if (!is_file($this->filePath) && $backups !== []) {
+            rsort($backups, SORT_STRING);
+            if (!@rename($backups[0], $this->filePath)) {
+                throw new \RuntimeException('Operation queue recovery failed');
+            }
+        }
+
+        if (is_file($this->filePath)) {
+            foreach ($backups as $backup) {
+                if (is_file($backup)) {
+                    @unlink($backup);
+                }
             }
         }
     }

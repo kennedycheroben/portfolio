@@ -23,6 +23,7 @@
 - Clarified the limitations of the server project registration flow.
 - Made the three existing read-only admin actions execute synchronously against the registered server directory: validate the project, atomically claim the queue record, perform bounded discovery/status/file-access inspection, persist a completed result or failure, and display the result.
 - Added a result display so a completed status is backed by persisted execution output. The directory check explicitly does not claim to verify HTTP or application behavior.
+- Fixed Windows path validation and registry path construction; made queue and registry JSON replacements safe under Windows concurrency, with recovery for interrupted replacements.
 
 ## Still unsupported
 
