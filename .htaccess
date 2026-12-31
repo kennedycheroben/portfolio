@@ -36,6 +36,9 @@ DirectoryIndex index.php
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
+  # PHP templates and helpers are included by the application, never requested directly.
+  RewriteRule ^(?:includes|admin/includes)(?:/|$) - [F,L,NC]
+
   # Route sitemap.xml to dynamic generator with XML output
   RewriteRule ^sitemap\.xml$ sitemap.php [L]
   RewriteRule ^book/?$ book.php [L]
