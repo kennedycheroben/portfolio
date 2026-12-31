@@ -11,7 +11,7 @@ final class ConfigTest extends TestCase
     {
         $root = Config::getRoot();
 
-        $this->assertStringContainsString('DevPilot', $root);
+        $this->assertTrue(strpos($root, 'DevPilot') !== false);
         $this->assertTrue(is_dir($root));
     }
 

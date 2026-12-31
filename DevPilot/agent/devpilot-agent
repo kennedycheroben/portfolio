@@ -155,7 +155,7 @@ function pollApi(string $method, string $endpoint, string $body = '', string $to
     return ['raw' => $response, 'status' => $httpCode];
 }
 
-function executeOperation(array $project, string $operation): array
+function executeOperation(Project $project, string $operation): array
 {
     try {
         switch ($operation) {
@@ -366,7 +366,7 @@ foreach ($argv as $i => $arg) {
                 exit(0);
 
             case 'status':
-                $checkStatus($options['deviceId'] ?? '', $options['secret'] ?? '');
+                checkStatus($options['deviceId'] ?? '', $options['secret'] ?? '');
                 exit(0);
 
             case 'register':

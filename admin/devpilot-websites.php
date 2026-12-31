@@ -7,8 +7,13 @@ requireAdmin();
 header('Cache-Control: no-store, private');
 header('Pragma: no-cache');
 require_once __DIR__ . '/../includes/db.php';
-require_once __DIR__ . '/../includes/devpilot-loader.php';
-devpilot_register_autoloader();
+require_once __DIR__ . '/includes/devpilot-bootstrap.php';
+try {
+    devpilot_register_autoloader();
+} catch (Throwable $error) {
+    error_log('DevPilot website runtime unavailable: ' . get_class($error));
+    devpilot_unavailable();
+}
 
 use DevPilot\Website\WebsiteAuth;
 use DevPilot\Website\WebsiteScopePolicy;

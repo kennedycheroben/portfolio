@@ -339,7 +339,7 @@ final class OperationQueue
                 }
                 $tempFile = null;
                 if (!@unlink($backupFile)) {
-                    Logger::warning('Previous operation queue file could not be removed');
+                    Logger::info('Previous operation queue file could not be removed');
                 }
             } elseif (!rename($tempFile, $this->filePath)) {
                 throw new \RuntimeException('Failed to atomically replace operations file');

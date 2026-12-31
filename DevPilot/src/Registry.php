@@ -205,7 +205,7 @@ final class Registry
                 throw new RuntimeException('Failed to replace registry file');
             }
             if (!@unlink($backupFile)) {
-                Logger::warning('Previous project registry file could not be removed');
+                error_log('Previous project registry file could not be removed');
             }
         } elseif (!rename($tempFile, $this->filePath)) {
             unlink($tempFile);
