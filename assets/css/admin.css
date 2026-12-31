@@ -697,3 +697,21 @@ body.admin-body {
     padding: 76px 18px 32px;
   }
 }
+
+/* Keep admin content contained on tablet and mobile layouts. */
+.admin-main,
+.admin-main > *,
+.admin-main .row > * { min-width: 0; }
+.admin-main { max-width: 100%; overflow-x: clip; }
+.admin-main .table-responsive { max-width: 100%; overscroll-behavior-x: contain; }
+.admin-main .msg-header { gap: 16px; align-items: flex-start; }
+.admin-main .msg-header > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.admin-main .msg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-sidebar :focus-visible,
+.admin-main :focus-visible { outline: 3px solid var(--admin-accent); outline-offset: 3px; }
+@media (max-width: 560px) {
+  .admin-main { padding-inline: 14px; }
+  .admin-main h1 { font-size: 1.5rem; }
+  .admin-main .msg-header { flex-direction: column; }
+  .admin-main .msg-actions { width: 100%; }
+}

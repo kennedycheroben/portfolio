@@ -6,10 +6,19 @@ function toggleSidebar() {
   var sidebar = document.querySelector('.admin-sidebar');
   var overlay = document.querySelector('.sidebar-overlay');
   if (sidebar && overlay) {
-    sidebar.classList.toggle('open');
-    overlay.classList.toggle('show');
+    var isOpen = sidebar.classList.toggle('open');
+    overlay.classList.toggle('show', isOpen);
+    var toggle = document.querySelector('.sidebar-toggle');
+    if (toggle) toggle.setAttribute('aria-expanded', String(isOpen));
   }
 }
+
+document.addEventListener('keydown', function(event) {
+  if (event.key === 'Escape' && document.querySelector('.admin-sidebar.open')) {
+    toggleSidebar();
+    document.querySelector('.sidebar-toggle')?.focus();
+  }
+});
 
 function updateThemeToggleUi(theme) {
   var icon = document.getElementById('themeToggleIcon');

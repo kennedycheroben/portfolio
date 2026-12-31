@@ -3,7 +3,7 @@ declare(strict_types=1);
 $adminActiveNav ??= '';
 $unreadCount = $unreadCount ?? ($pdo instanceof PDO ? (int) $pdo->query('SELECT COUNT(*) FROM contacts WHERE is_read = 0')->fetchColumn() : 0);
 ?>
-<button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation" type="button">
+<button class="sidebar-toggle" onclick="toggleSidebar()" aria-controls="admin-navigation" aria-expanded="false" aria-label="Toggle navigation" type="button">
   <i class="bi bi-list"></i>
 </button>
 <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
@@ -14,7 +14,7 @@ $unreadCount = $unreadCount ?? ($pdo instanceof PDO ? (int) $pdo->query('SELECT 
     <span>Portfolio Admin</span>
   </a>
 
-  <nav class="nav" aria-label="Admin navigation">
+  <nav id="admin-navigation" class="nav" aria-label="Admin navigation">
     <a href="index.php" class="nav-link <?= $adminActiveNav === 'dashboard' ? 'active' : '' ?>">
       <i class="bi bi-speedometer2"></i>
       <span>Dashboard</span>

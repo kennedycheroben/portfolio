@@ -38,6 +38,7 @@ DirectoryIndex index.php
 
   # Route sitemap.xml to dynamic generator with XML output
   RewriteRule ^sitemap\.xml$ sitemap.php [L]
+  RewriteRule ^book/?$ book.php [L]
 
   # Return HTTP 404 directly for missing static assets without executing PHP 404 HTML
   RewriteCond %{REQUEST_FILENAME} !-f

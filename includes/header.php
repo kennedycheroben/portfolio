@@ -12,6 +12,7 @@ $activePage ??= '';
       <a href="<?= e(site_url('about.php')) ?>" <?= $activePage === 'about' ? 'aria-current="page"' : '' ?>>About</a>
       <a href="<?= e(site_url('services.php')) ?>" <?= $activePage === 'services' ? 'aria-current="page"' : '' ?>>Services</a>
       <a href="<?= e(site_url('portfolio.php')) ?>" <?= $activePage === 'portfolio' ? 'aria-current="page"' : '' ?>>Work</a>
+      <a href="<?= e(site_url('book')) ?>" <?= $activePage === 'book' ? 'aria-current="page"' : '' ?>>Book a call</a>
       <a href="<?= e(site_url('contact.php')) ?>" <?= $activePage === 'contact' ? 'aria-current="page"' : '' ?>>Contact</a>
       <?php if (isAdmin()): ?><a href="<?= e(site_url('admin/index.php')) ?>">Dashboard</a><?php endif; ?>
       <a class="button button-small" href="<?= e(site_url('contact.php')) ?>">Start a project</a>

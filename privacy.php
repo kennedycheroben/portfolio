@@ -29,6 +29,8 @@ require __DIR__ . '/includes/header.php';
     </ul>
     <h2>Sharing and retention</h2>
     <p>Contact data is not sold. It may be processed by the hosting or email providers needed to operate the site. Enquiries should be retained only as long as they remain useful for correspondence, record-keeping or legal obligations.</p>
+    <h2>Appointment bookings</h2>
+    <p>If you use the booking page, Google Calendar handles appointment availability, reservations and booking notifications. Information submitted there is processed by Google under its own privacy terms. The portfolio does not receive or store private calendar event details.</p>
     <h2>Your choices</h2>
     <p>You may ask about, correct or request deletion of personal information submitted through this site, subject to applicable obligations.</p>
     <h2>Contact</h2>
