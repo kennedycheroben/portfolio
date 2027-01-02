@@ -146,6 +146,8 @@ CREATE TABLE IF NOT EXISTS `devpilot_security_audit` (
 
 -- Verify actual resulting structure, including exact ordered definitions, keys,
 -- constraints, collations, defaults, and engines (not just table/column counts).
+-- MySQL defaults GROUP_CONCAT to 1024 bytes, which truncates these fingerprints.
+SET SESSION group_concat_max_len = 65535;
 SET @devpilot_final_schema_ok := (
   (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('devpilot_websites','devpilot_website_scopes','devpilot_website_credentials','devpilot_security_audit') AND ENGINE='InnoDB' AND TABLE_COLLATION='utf8mb4_unicode_ci')=4
   AND (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('devpilot_websites','devpilot_website_scopes','devpilot_website_credentials','devpilot_security_audit'))=47
