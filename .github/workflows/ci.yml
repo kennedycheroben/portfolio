@@ -72,6 +72,14 @@ jobs:
         working-directory: DevPilot
         run: composer audit --no-interaction
 
+      - name: Prepare disposable DevPilot persistence database
+        env:
+          MYSQL_PWD: root_test
+        run: |
+          mysql --host=127.0.0.1 --user=root -e 'CREATE DATABASE devpilot_test_release CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
+          mysql --host=127.0.0.1 --user=root devpilot_test_release < migrations/000_core_schema.sql
+          mysql --host=127.0.0.1 --user=root devpilot_test_release < migrations/003_devpilot_websites.sql
+
       - name: PHP syntax check
         run: |
           set -euo pipefail
@@ -95,6 +103,10 @@ jobs:
           DB_NAME: devpilot_test
           DB_USER: devpilot
           DB_PASSWORD: devpilot_test
+          DEVPILOT_TEST_MODE: "1"
+          DEVPILOT_TEST_DSN: mysql:host=127.0.0.1;port=3306;dbname=devpilot_test_release
+          DEVPILOT_TEST_USER: root
+          DEVPILOT_TEST_PASSWORD: root_test
         run: php cli/run-tests
 
   database:
