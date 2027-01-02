@@ -29,10 +29,8 @@ final class ConfigTest extends TestCase
 
         $root = Config::getRoot();
 
-        $this->assertTrue(is_dir($root . '/adapters'));
-        $this->assertTrue(is_dir($root . '/adapters/php'));
-        $this->assertTrue(is_dir($root . '/diagnostics'));
-        $this->assertTrue(is_dir($root . '/tests'));
+        $this->assertTrue(is_dir($root . '/registry'));
+        $this->assertTrue(is_dir($root . '/logs'));
     }
 
     public function testValidatePathValidPath(): void
