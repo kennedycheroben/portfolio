@@ -16,7 +16,7 @@ $ownerId = WebsiteAuth::currentAdminId();
 $projects = WebsiteServices::connectedProjects($pdo)->listOwned($ownerId);
 $pendingRequests = WebsiteServices::hubPairings($pdo)->listPending();
 $adminPageTitle = 'Connected DevPilot Projects';
-$adminActiveNav = 'devpilot-websites';
+$adminActiveNav = 'devpilot-connected-projects';
 $unreadCount = 0;
 $connectorEnabled = in_array((string) getenv('APP_ENV'), ['development','local','staging'], true)
     || (getenv('APP_ENV') === 'production' && getenv('DEVPILOT_CONNECTOR_SECURITY_VERIFIED') === '1');

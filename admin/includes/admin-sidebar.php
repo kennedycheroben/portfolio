@@ -1,9 +1,19 @@
 <?php
 declare(strict_types=1);
 $adminActiveNav ??= '';
-$unreadCount = $unreadCount ?? ($pdo instanceof PDO ? (int) $pdo->query('SELECT COUNT(*) FROM contacts WHERE is_read = 0')->fetchColumn() : 0);
+if (!isset($unreadCount)) {
+    $unreadCount = 0;
+    if (isset($pdo) && $pdo instanceof PDO) {
+        $unreadCount = (int) $pdo->query('SELECT COUNT(*) FROM contacts WHERE is_read = 0')->fetchColumn();
+        try {
+            $unreadCount += (int) $pdo->query("SELECT COUNT(*) FROM contact_messages WHERE direction = 'in' AND is_read = 0")->fetchColumn();
+        } catch (Throwable) {
+            // Migration not applied yet; fall back to enquiry unread count.
+        }
+    }
+}
 ?>
-<button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation" type="button">
+<button class="sidebar-toggle" onclick="toggleSidebar()" aria-controls="admin-navigation" aria-expanded="false" aria-label="Toggle navigation" type="button">
   <i class="bi bi-list"></i>
 </button>
 <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
@@ -14,7 +24,7 @@ $unreadCount = $unreadCount ?? ($pdo instanceof PDO ? (int) $pdo->query('SELECT 
     <span>Portfolio Admin</span>
   </a>
 
-  <nav class="nav" aria-label="Admin navigation">
+  <nav id="admin-navigation" class="nav" aria-label="Admin navigation">
     <a href="index.php" class="nav-link <?= $adminActiveNav === 'dashboard' ? 'active' : '' ?>">
       <i class="bi bi-speedometer2"></i>
       <span>Dashboard</span>
@@ -39,9 +49,13 @@ $unreadCount = $unreadCount ?? ($pdo instanceof PDO ? (int) $pdo->query('SELECT 
       <i class="bi bi-gear"></i>
       <span>DevPilot</span>
     </a>
+    <a href="devpilot-connected-projects.php" class="nav-link <?= $adminActiveNav === 'devpilot-connected-projects' ? 'active' : '' ?>">
+      <i class="bi bi-diagram-3"></i>
+      <span>Connected Projects</span>
+    </a>
     <a href="devpilot-websites.php" class="nav-link <?= $adminActiveNav === 'devpilot-websites' ? 'active' : '' ?>">
       <i class="bi bi-globe2"></i>
-      <span>Registered Websites</span>
+      <span>Website Access</span>
     </a>
 
     <div class="admin-sidebar-tools">

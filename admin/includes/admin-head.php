@@ -15,8 +15,8 @@ $adminPageTitle = ($adminPageTitle ?? 'Admin Dashboard') . ' — Portfolio Admin
   <link rel="apple-touch-icon" href="<?= e(site_url('assets/img/cheroben_logo.webp')) ?>">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <link href="<?= e(site_url('assets/css/main.css?v=20261013_1')) ?>" rel="stylesheet">
-  <link href="<?= e(site_url('assets/css/admin.css?v=20261013_1')) ?>" rel="stylesheet">
+  <link href="<?= e(site_url('assets/css/main.css?v=20261231_1')) ?>" rel="stylesheet">
+  <link href="<?= e(site_url('assets/css/admin.css?v=20261231_1')) ?>" rel="stylesheet">
   <script>
     (function() {
       try {

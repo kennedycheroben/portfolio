@@ -27,6 +27,7 @@ $staticPages = [
     ['loc' => canonical_url('about.php'), 'priority' => '0.8', 'changefreq' => 'monthly', 'lastmod' => $today],
     ['loc' => canonical_url('service-details.php'), 'priority' => '0.7', 'changefreq' => 'monthly', 'lastmod' => $today],
     ['loc' => canonical_url('contact.php'), 'priority' => '0.8', 'changefreq' => 'monthly', 'lastmod' => $today],
+    ['loc' => canonical_url('book'), 'priority' => '0.7', 'changefreq' => 'monthly', 'lastmod' => $today],
     ['loc' => canonical_url('privacy.php'), 'priority' => '0.3', 'changefreq' => 'yearly', 'lastmod' => '2026-08-18'],
     ['loc' => canonical_url('terms.php'), 'priority' => '0.3', 'changefreq' => 'yearly', 'lastmod' => '2026-08-18'],
 ];

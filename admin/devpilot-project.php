@@ -63,8 +63,8 @@ require __DIR__ . '/includes/admin-sidebar.php';
             <dt class="col-4">Status:</dt>
             <dd class="col-8"><span class="badge <?= $project->status === 'active' ? 'badge-status-published' : 'badge-status-draft' ?>"><?= e($project->status) ?></span></dd>
 
-            <dt class="col-4">Path:</dt>
-            <dd class="col-8" style="word-break: break-all;"><code><?= e($project->path) ?></code></dd>
+            <dt class="col-4">Location:</dt>
+            <dd class="col-8">Portfolio server</dd>
 
             <dt class="col-4">Added:</dt>
             <dd class="col-8"><?= e(date('M j, Y', strtotime($project->createdAt))) ?></dd>
@@ -121,6 +121,8 @@ require __DIR__ . '/includes/admin-sidebar.php';
           <strong>Actions</strong>
         </div>
         <div class="card-body">
+          <p class="text-muted">Available now: read-only discovery, project status, and directory access checks. These run on the portfolio server; they do not run project code, test the live website, or change project data.</p>
+          <p class="text-muted mb-3">Tests, linting, builds, demo accounts, and demo data are not supported for this project yet.</p>
           <form action="devpilot-operations.php" method="post" style="display: none;" id="actionForm">
             <input type="hidden" name="projectId" value="<?= $project->id ?>">
             <input type="hidden" name="operation" id="operationInput">
@@ -128,7 +130,7 @@ require __DIR__ . '/includes/admin-sidebar.php';
           </form>
 
           <button type="button" onclick="queueAction('check_health')" class="btn-outline-accent w-100 mb-2">
-            <i class="bi bi-heart-pulse" aria-hidden="true"></i> Check Health
+            <i class="bi bi-folder-check" aria-hidden="true"></i> Check Directory Access
           </button>
 
           <button type="button" onclick="queueAction('run_discovery')" class="btn-outline-accent w-100 mb-2">
@@ -182,12 +184,16 @@ require __DIR__ . '/includes/admin-sidebar.php';
                             default => 'badge-status-draft',
                         };
                         ?>
-                        <span class="badge <?= $badgeClass ?>"><?= ucfirst($op['status']) ?></span>
+                        <span class="badge <?= $badgeClass ?>"><?= $op['status'] === 'pending' ? 'Waiting for worker' : e(ucfirst($op['status'])) ?></span>
                       </td>
                       <td><?= $op['startedAt'] ? e(date('M j, H:i', strtotime($op['startedAt']))) : '-' ?></td>
                       <td><?= $op['completedAt'] ? e(date('M j, H:i', strtotime($op['completedAt']))) : '-' ?></td>
                       <td style="text-align: right;">
-                        <span class="badge-status badge-status-draft" style="font-size: 0.875rem;">Available</span>
+                        <?php if (in_array($op['status'], ['completed', 'failed'], true)): ?>
+                          <a href="devpilot-operations.php?result=<?= (int) $op['id'] ?>"><?= $op['status'] === 'failed' ? 'Review failure' : 'View result' ?></a>
+                        <?php else: ?>
+                          <span class="text-muted" style="font-size: 0.875rem;"><?= $op['status'] === 'pending' ? 'Waiting' : 'Running' ?></span>
+                        <?php endif; ?>
                       </td>
                     </tr>
                   <?php endforeach; ?>

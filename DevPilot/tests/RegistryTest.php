@@ -13,10 +13,8 @@ final class RegistryTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->testDbPath = self::$testRoot . '/registry.json';
-        $registryPath = dirname($this->testDbPath) . '/projects.json';
-
-        $this->registry = new Registry($registryPath);
+        $this->testDbPath = self::$testRoot . '/registry-' . bin2hex(random_bytes(8)) . '.json';
+        $this->registry = new Registry($this->testDbPath);
     }
 
     public function testAddProject(): void

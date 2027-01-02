@@ -22,7 +22,7 @@ final class Config
     public static function getRegistryPath(): string
     {
         if (self::$registryPath === null) {
-            self::$registryPath = self::getRoot() . '/registry/projects.json';
+            self::$registryPath = self::getRoot() . DIRECTORY_SEPARATOR . 'registry' . DIRECTORY_SEPARATOR . 'projects.json';
         }
         return self::$registryPath;
     }
@@ -79,42 +79,15 @@ final class Config
             throw new OutOfBoundsException('Path cannot be empty');
         }
 
-        $realPath = realpath($path);
-        if ($realPath === false) {
-            $normalized = normalizePath($path);
-            if (!is_dir($normalized)) {
-                throw new OutOfBoundsException("Path does not exist: {$path}");
-            }
-            $realPath = $normalized;
-        }
-
-        $normalized = normalizePath($path);
-        if (!str_contains($normalized, $path) && !str_starts_with($normalized, $realPath)) {
+        $portablePath = str_replace('\\', '/', $path);
+        if (in_array('..', explode('/', $portablePath), true)) {
             throw new OutOfBoundsException('Path traversal detected');
         }
-
-        return $realPath ?: $normalized;
-    }
-}
-
-function normalizePath(string $path): string
-{
-    $path = str_replace(['\\', '//'], '/', $path);
-    $path = trim($path, '/');
-
-    $parts = explode('/', $path);
-    $resolved = [];
-
-    foreach ($parts as $part) {
-        if ($part === '.' || $part === '') {
-            continue;
+        $realPath = realpath($path);
+        if ($realPath === false || !is_dir($realPath)) {
+            throw new OutOfBoundsException('Path does not exist or is not a directory');
         }
-        if ($part === '..') {
-            array_pop($resolved);
-            continue;
-        }
-        $resolved[] = $part;
-    }
 
-    return '/' . implode('/', $resolved);
+        return $realPath;
+    }
 }

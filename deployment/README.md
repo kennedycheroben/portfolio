@@ -1,12 +1,29 @@
 # Deployment and rollback
 
-1. Rotate the database password in cPanel before uploading this build. The prior source contained an exposed production fallback.
-2. Back up the current `public_html` files and database from cPanel.
-3. Create a production environment file outside `public_html`, using `.env.example` as the key list. Set `APP_ENV=production`, `APP_URL`, rotated database values, and authenticated SMTP values.
-4. Point `APP_ENV_FILE` at that external file using the hosting environment. If the host cannot set environment variables, place `.env` in the site root only after confirming this build's `.htaccess` rules are active and return HTTP 403 for `.env`.
-5. Upload the reviewed project files. Keep `uploads/projects` writable by PHP but do not grant world-write access.
-6. Run `migrations/001_security_indexes.sql` manually in phpMyAdmin after taking the database backup. It adds only query indexes and does not change record meaning.
-7. Confirm HTTPS, login, logout, contact storage/email, project create/edit/delete, message actions, the 151-frame hero, and 404/500 handling.
-8. Confirm direct HTTP requests to `.env`, diagnostics, migrations, logs, Git metadata and upload scripts are denied.
+## Booking setup
 
-To roll back, restore the backed-up site files and database. If only the optional indexes must be removed, run `migrations/001_security_indexes.rollback.sql`. Do not restore the exposed password; keep the rotated credential.
+The public `/book` page uses Google Calendar appointment schedules. The portfolio does not hold Google credentials or calendar data. Once a Google account owner completes setup:
+
+1. In Google Calendar, create an appointment schedule named “Project consultation” with a 45-minute duration, the `Africa/Nairobi` time zone and the desired availability.
+2. Enable **Check calendars for availability** for every calendar that should block a booking. Google then hides conflicting times and removes a slot after it is booked.
+3. Configure booking limits, notice, maximum advance window, meeting details and email notifications in Google Calendar. Use its confirmation email for cancellation and rescheduling.
+4. Copy the public booking page link into `BOOKING_URL` in the production environment file. The app accepts only HTTPS URLs hosted on `calendar.google.com`.
+5. For an embedded page, set `BOOKING_EMBED_URL` to the Google-provided embed URL from the same schedule. Leave it empty to show a direct booking link. Do not invent or hand-edit schedule identifiers.
+6. Confirm the schedule is published and complete a real test booking, then cancel it. Verify the event appears on the intended calendar and that a conflicting time is unavailable.
+
+Until those steps are complete, `/book` shows a contact fallback. This repository has no connected Google account, schedule URL or credentials, so calendar synchronization and conflict prevention have not been end-to-end tested here. The CSP allows frames from `calendar.google.com` only.
+
+Google Calendar is the selected backend because its appointment schedule is the calendar of record: the booking page can be embedded or linked, bookings are added to the calendar, and checked calendars can block conflicts. This avoids a custom OAuth token store or local booking database. Google states that a paid subscription unlocks some features such as a professional booking page and email reminders, so confirm the account's plan before relying on those features. Cal.com is the strongest alternative if a separate scheduler is preferred; it advertises a free individual plan with calendar connections. Calendly is also viable for a single booking type, with advanced multi-calendar and automation features on paid tiers. A direct Google Calendar API integration was not selected because it would require server-side OAuth, token storage and ongoing maintenance without improving this single-host booking flow.
+
+## cPanel ZIP release procedure
+
+1. In cPanel **Domains**, record the domain's actual document root. Confirm the configured PHP handler is PHP 8.3. Enable `PDO`, `pdo_mysql`, `OpenSSL`, `mbstring`, and `sodium` in **Select PHP Version** or **MultiPHP INI Editor**. The application and DevPilot need these extensions; mail synchronization does not need PHP's `imap` extension.
+2. In **File Manager**, create a dated backup of the current site files. In **phpMyAdmin**, export the production database before applying any migration. Keep both backups outside the public document root.
+3. Create a production environment file outside the document root, for example `/home/<cpanel-user>/portfolio-config/portfolio.env`. Set directory permissions to `700` and the file to `600`. Copy the keys from `.env.example`; set `APP_ENV=production`, `APP_URL`, `SESSION_SAVE_PATH`, `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, `CONTACT_TO`, SMTP and IMAP values, and the actual Google Calendar URLs. Do not put passwords in Git or chat.
+4. Set `APP_ENV_FILE` to the absolute environment file path in the PHP-FPM/cPanel application environment. If the hosting plan cannot pass that variable to PHP, place `.env` in the application root only after the release `.htaccess` is active and a request to `/.env` returns `403`. Keep the environment file readable only by the hosting account.
+5. Upload `portfolio-deploy.zip` through **File Manager** to a staging directory outside the live document root and extract it there. Review the extracted files, then copy the application files into the confirmed document root. Preserve the existing `uploads/projects` directory and all uploaded project files; do not replace it with the package placeholder. Keep the provided `uploads/.htaccess` protections in place. Set application files to `644`, directories to `755`, and make only `uploads/projects`, the session directory, and the external mail log directory writable by the PHP/cron account. Do not use world-writable permissions.
+6. For a new empty database only, import `migrations/000_core_schema.sql`, then apply numbered migrations `001` through `007` in order. For an existing site, do not import `000_core_schema.sql`; inspect the current schema and apply only migrations that have not already been applied. The repository has no migration ledger, so record the applied filenames outside the database. Never use an old production SQL dump as an install source.
+7. In **Cron Jobs**, use the confirmed PHP CLI and deployment paths. Add the email sync job from [EMAIL-INTEGRATION.md](EMAIL-INTEGRATION.md), initially run it once manually, check its exit code and external log, then schedule it every five minutes. Confirm SMTP/IMAP mailbox folder names with the provider before enabling regular sync.
+8. Verify HTTPS, login/logout, contact storage and SMTP delivery, admin project/message actions, two-way email threading and unmatched mail assignment, `/book`, the sitemap, and expected 403 responses for `.env`, `/bin/`, `/storage/`, `/tests/`, `/DevPilot/`, `/deployment/`, migration files, and `phpunit.xml`. The two-way email checks require a test mailbox; booking requires the owner's real schedule.
+
+To roll back, restore the backed-up site files and database. If migration `007_contact_threads.sql` was applied, stop the cron and use `migrations/007_contact_threads.rollback.sql` only after confirming its effect on conversation records. Migration `001_security_indexes.rollback.sql` removes only the optional indexes. Do not restore an exposed database password; use the rotated credential.

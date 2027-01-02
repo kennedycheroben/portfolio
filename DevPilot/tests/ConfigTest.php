@@ -11,7 +11,7 @@ final class ConfigTest extends TestCase
     {
         $root = Config::getRoot();
 
-        $this->assertStringContainsString('DevPilot', $root);
+        $this->assertTrue(strpos($root, 'DevPilot') !== false);
         $this->assertTrue(is_dir($root));
     }
 
@@ -29,15 +29,13 @@ final class ConfigTest extends TestCase
 
         $root = Config::getRoot();
 
-        $this->assertTrue(is_dir($root . '/adapters'));
-        $this->assertTrue(is_dir($root . '/adapters/php'));
-        $this->assertTrue(is_dir($root . '/diagnostics'));
-        $this->assertTrue(is_dir($root . '/tests'));
+        $this->assertTrue(is_dir($root . '/registry'));
+        $this->assertTrue(is_dir($root . '/logs'));
     }
 
     public function testValidatePathValidPath(): void
     {
-        $result = Config::validatePath('/opt/lampp/htdocs/portfolio');
+        $result = Config::validatePath(dirname(__DIR__, 2));
 
         $this->assertTrue(is_dir($result));
     }
@@ -60,7 +58,7 @@ final class ConfigTest extends TestCase
     {
         $this->expectException(\OutOfBoundsException::class);
 
-        Config::validatePath('/opt/lampp/htdocs/portfolio/../../../etc/passwd');
+        Config::validatePath(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . '..');
     }
 
     public function testSetGet(): void

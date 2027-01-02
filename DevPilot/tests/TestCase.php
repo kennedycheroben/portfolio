@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 namespace DevPilot\Tests;
 
+use PHPUnit\Framework\TestCase as PHPUnitTestCase;
+
 /**
- * Base test case class without PHPUnit dependency.
+ * Shared setup and teardown for DevPilot PHPUnit tests.
  */
-abstract class TestCase
+abstract class TestCase extends PHPUnitTestCase
 {
     protected static string $testRoot;
 

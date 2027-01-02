@@ -21,6 +21,7 @@ $status = $_GET['status'] ?? '';
         <a class="contact-detail" href="mailto:kennedycheroben001@gmail.com"><span>Email</span><strong>kennedycheroben001@gmail.com</strong></a>
         <a class="contact-detail" href="tel:+254792399815"><span>Phone</span><strong>+254 792 399 815</strong></a>
         <div class="contact-detail"><span>Based in</span><strong>Nairobi, Kenya</strong></div>
+        <a class="button button-outline" href="<?= e(site_url('book')) ?>">Prefer to book a call? <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
       </aside>
       <div class="form-panel">
         <?php if ($status === 'sent'): ?><div class="form-status success" role="status">Thanks—your message has been received.</div><?php elseif ($status === 'error'): ?><div class="form-status error" role="alert">The message could not be sent. Check the fields and try again.</div><?php endif; ?>

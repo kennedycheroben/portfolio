@@ -8,7 +8,7 @@ if (!headers_sent()) {
     header('X-Frame-Options: DENY');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
-    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https:; style-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'unsafe-inline'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https:; style-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'unsafe-inline'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com data:; connect-src 'self'; frame-src 'self' https://calendar.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
     if (getenv('APP_ENV') === 'production') {
         header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
     }
@@ -91,12 +91,18 @@ function csrf_field(): string
 
 function verify_csrf(?string $token = null): void
 {
-    $submitted = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
-    $token ??= is_string($submitted) ? $submitted : '';
-    if ($token === '' || !hash_equals(csrf_token(), $token)) {
+    if (!csrf_valid($token)) {
         http_response_code(419);
         exit('Your session expired. Refresh the page and try again.');
     }
+}
+
+function csrf_valid(?string $token = null): bool
+{
+    $submitted = $_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    $token ??= is_string($submitted) ? $submitted : '';
+
+    return $token !== '' && hash_equals(csrf_token(), $token);
 }
 
 function client_ip(): string
@@ -189,6 +195,26 @@ function safe_external_url(?string $url): ?string
         return null;
     }
     return in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true) ? $url : null;
+}
+
+/** Return only a Google Calendar booking URL configured by the site owner. */
+function google_booking_url(string $environmentKey): ?string
+{
+    $url = trim((string) (getenv($environmentKey) ?: ''));
+    if ($url === '' || filter_var($url, FILTER_VALIDATE_URL) === false) {
+        return null;
+    }
+
+    $parts = parse_url($url);
+    if (!is_array($parts)
+        || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+        || strtolower((string) ($parts['host'] ?? '')) !== 'calendar.google.com'
+        || isset($parts['user'])
+        || isset($parts['pass'])) {
+        return null;
+    }
+
+    return $url;
 }
 
 function project_image_url(?string $path, string $fallback = 'assets/img/portfolio/portfolio-1.webp'): string

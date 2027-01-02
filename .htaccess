@@ -1,7 +1,7 @@
 Options -Indexes
 DirectoryIndex index.php
 
-<FilesMatch "(^\.|\.env|\.log$|\.sql$|\.bak$|\.backup$|composer\.(json|lock)$|package(-lock)?\.json$)">
+<FilesMatch "(^\.|\.env|\.log$|\.sql(?:\.gz)?$|\.bak$|\.backup$|\.zip$|\.tar(?:\.gz)?$|\.7z$|\.rar$|\.dump$|\.sqlite3?$|composer\.(json|lock)$|package(-lock)?\.json$)">
   Require all denied
 </FilesMatch>
 
@@ -36,8 +36,17 @@ DirectoryIndex index.php
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
+  # PHP templates and helpers are included by the application, never requested directly.
+  RewriteRule ^(?:includes|admin/includes)(?:/|$) - [F,L,NC]
+  # Runtime tools, mail state, migrations, and test harnesses are not public routes.
+  RewriteRule ^(?:bin|storage|tests|DevPilot|deployment)(?:/|$) - [F,L,NC]
+  RewriteRule ^phpunit\.xml(?:\.dist)?$ - [F,L,NC]
+  # Keep repository metadata and local tooling configuration out of the document root.
+  RewriteRule ^(?:\.git|\.sofa|\.aws|\.codex|\.claude|\.github)(?:/|$) - [F,L,NC]
+
   # Route sitemap.xml to dynamic generator with XML output
   RewriteRule ^sitemap\.xml$ sitemap.php [L]
+  RewriteRule ^book/?$ book.php [L]
 
   # Return HTTP 404 directly for missing static assets without executing PHP 404 HTML
   RewriteCond %{REQUEST_FILENAME} !-f

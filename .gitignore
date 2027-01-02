@@ -26,3 +26,18 @@ portfolio-deploy.zip
 *.dump
 *.sql.gz
 recovery_script.sql
+
+# PHPUnit cache and local mail synchronization state
+.phpunit.cache/
+.phpunit.result.cache
+storage/mail-sync.log
+storage/mail-sync.lock
+
+# Local database backups and deployment snapshots
+**/backup/
+**/backups/
+*.bak
+*.backup
+*.dump
+*.sql.gz
+recovery_script.sql
