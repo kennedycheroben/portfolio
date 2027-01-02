@@ -78,7 +78,34 @@ jobs:
         run: |
           mysql --host=127.0.0.1 --user=root -e 'CREATE DATABASE devpilot_test_release CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
           mysql --host=127.0.0.1 --user=root devpilot_test_release < migrations/000_core_schema.sql
-          mysql --host=127.0.0.1 --user=root devpilot_test_release < migrations/003_devpilot_websites.sql
+          set +e
+          diagnostic=$( {
+            cat migrations/003_devpilot_websites.sql
+            cat <<'SQL'
+          SELECT CONCAT('DEVpilot_003_FINAL_SCHEMA_OK=', @devpilot_final_schema_ok);
+          SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA, CHARACTER_SET_NAME, COLLATION_NAME
+            FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('devpilot_websites','devpilot_website_scopes','devpilot_website_credentials','devpilot_security_audit')
+            ORDER BY TABLE_NAME, COLUMN_NAME;
+          SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, SEQ_IN_INDEX, COLUMN_NAME
+            FROM information_schema.STATISTICS
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME LIKE 'devpilot_%'
+            ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX;
+          SELECT k.TABLE_NAME, k.CONSTRAINT_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, r.DELETE_RULE, r.UPDATE_RULE
+            FROM information_schema.KEY_COLUMN_USAGE k
+            JOIN information_schema.REFERENTIAL_CONSTRAINTS r
+              ON r.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME=k.CONSTRAINT_NAME AND r.TABLE_NAME=k.TABLE_NAME
+            WHERE k.CONSTRAINT_SCHEMA=DATABASE() AND k.TABLE_NAME LIKE 'devpilot_%' AND k.REFERENCED_TABLE_NAME IS NOT NULL
+            ORDER BY k.TABLE_NAME, k.CONSTRAINT_NAME;
+          SQL
+          } | mysql --force --batch --skip-column-names --host=127.0.0.1 --user=root devpilot_test_release 2>&1 )
+          mysql_status=$?
+          set -e
+          printf '%s\n' "$diagnostic"
+          if [ "$mysql_status" -ne 0 ] || ! grep -Fxq 'DEVpilot_003_FINAL_SCHEMA_OK=1' <<<"$diagnostic"; then
+            echo 'Migration 003 did not verify its final schema.' >&2
+            exit 1
+          fi
 
       - name: PHP syntax check
         run: |
