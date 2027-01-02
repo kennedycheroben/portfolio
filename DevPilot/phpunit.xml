@@ -11,6 +11,12 @@
     <testsuites>
         <testsuite name="DevPilot Test Suite">
             <directory>tests</directory>
+            <!-- These scenario suites are run by cli/run-tests, not PHPUnit. -->
+            <exclude>tests/AdapterCompatibilityTest.php</exclude>
+            <exclude>tests/DiscoveryTest.php</exclude>
+            <exclude>tests/ProjectConnectorTest.php</exclude>
+            <exclude>tests/WebsitePersistenceTest.php</exclude>
+            <exclude>tests/WebsiteSecurityTest.php</exclude>
         </testsuite>
     </testsuites>
 
